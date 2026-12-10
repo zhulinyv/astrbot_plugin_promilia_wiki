@@ -12,6 +12,9 @@ desc: |
 display_name: 蓝色星原 Wiki
 short_desc: promilia.wiki 图鉴查询 + 商店刷新订阅
 repo: https://github.com/zhulinyv/astrbot_plugin_promilia_wiki
+links:
+  issues: https://github.com/zhulinyv/astrbot_plugin_promilia_wiki/issues
+  releases: https://github.com/zhulinyv/astrbot_plugin_promilia_wiki/releases
 category: game
 tags:
   - 蓝色星原

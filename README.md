@@ -28,6 +28,8 @@ cd AstrBot/data/plugins
 git clone https://github.com/zhulinyv/astrbot_plugin_promilia_wiki
 ```
 
+也可以直接下载 [发布包 v1.0.0](https://github.com/zhulinyv/astrbot_plugin_promilia_wiki/releases/download/v1.0.0/astrbot_plugin_promilia_wiki-1.0.0.zip) 解压到 `data/plugins/`。
+
 或在 WebUI「插件市场」搜索「蓝色星原」安装。依赖 `pypinyin`、`rapidfuzz`（可选，缺了会自动降级为纯文本匹配）。
 
 ## 指令
@@ -81,7 +83,13 @@ https://promilia.wiki/media/...                                 # 图片
 python scripts/build_data.py          # 生成 dist/assets-full.zip（约 22MB，1528 张）
 ```
 
-把 zip 传到 GitHub Release，把直链填进插件配置 **「离线图片包下载地址」**，管理员发送 `ap资源包` 即可安装到本地。
+现成的图片包已发在 [Release v1.0.0](https://github.com/zhulinyv/astrbot_plugin_promilia_wiki/releases/tag/v1.0.0)：
+
+```
+https://github.com/zhulinyv/astrbot_plugin_promilia_wiki/releases/download/v1.0.0/assets-full.zip
+```
+
+把它填进插件配置 **「离线图片包下载地址」**，管理员发送 `ap资源包` 即可安装到本地（约 1528 张，22.7MB）。
 未安装时自动退回在线图片（`https://promilia.wiki/...`），功能不受影响，只是加载稍慢。
 
 ## 账号数据（可选）
