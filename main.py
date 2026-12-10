@@ -122,7 +122,7 @@ class PromiliaWikiPlugin(Star):
         await self.context.send_message(umo, MessageChain().message(text))
 
     # ------------------------------------------------------------------ 入口
-    @filter.event_message_type(filter.EventMessageType.ALL)
+    @filter.regex(AP_RE.pattern, flags=re.IGNORECASE)
     async def ap_entry(self, event: AstrMessageEvent, *args, **kwargs):
         """统一入口：所有 ap 指令都从这里分发。"""
         text = (event.message_str or "").strip()
