@@ -52,7 +52,7 @@ git clone https://github.com/zhulinyv/astrbot_plugin_promilia_wiki
 | `ap订阅列表` | `ap我的订阅` | 查看订阅 |
 | `ap取消订阅 每周` / `ap取消订阅 全部` | `ap退订 …` | 取消订阅 |
 | `ap更新数据` | `ap同步` | 刷新站点缓存（管理员） |
-| `ap资源包` | `ap图片包` | 下载离线图片包（管理员） |
+| `ap资源包` / `ap资源包 本地` | `ap图片包` | 下载直链包 / 安装数据目录里的 `assets-pack.zip`（管理员） |
 | `ap关于` | `ap状态` | 版本与连通性 |
 
 > 插件不强制唤醒前缀：`ap帮助`、`/ap帮助`、`@机器人 ap帮助` 都能触发；以 `ap` 开头但不像指令的句子（如 `apple好吃`）会被放行给 LLM。
@@ -73,22 +73,65 @@ https://promilia.wiki/media/...                                 # 图片
 
 ## 图片资源包
 
-插件发布包控制在 16MB 以内，因此只内置了少量必要图片（角色头像、分类图标，约 2.3MB）。
-完整图片包是独立产物：
+插件发布包控制在 16MB 以内，只内置角色头像与分类图标（约 2.3MB）。其余图片默认从 `promilia.wiki` 在线加载；装了离线包后改为全本地，速度更快，也能在没有外网的环境下用。
 
-```bash
-python scripts/build_data.py          # 列表缩略图包 dist/assets-full.zip（约 22MB，1528 张）
-python scripts/build_assets_full.py   # 全离线包 dist/assets-pack.zip（含技能/推荐/立绘，按 512px webp 压缩）
+### 两种包
+
+| 文件 | 大小 | 内容 | 适合 |
+| --- | --- | --- | --- |
+| `assets-pack.zip` | 152 MB / 4239 张 | **全离线**：列表缩略图、技能图标、推荐奇波/灵子/装备图标、立绘等 | 推荐 |
+| `assets-full.zip` | 22.7 MB / 1528 张 | 仅列表缩略图 + 角色头像（旧版轻量包） | 只想加速列表 |
+
+两个包都在 [Release v1.0.0](https://github.com/zhulinyv/astrbot_plugin_promilia_wiki/releases/tag/v1.0.0)：
+
 ```
-
-现成的图片包已发在 [Release v1.0.0](https://github.com/zhulinyv/astrbot_plugin_promilia_wiki/releases/tag/v1.0.0)：
-
-```
+https://github.com/zhulinyv/astrbot_plugin_promilia_wiki/releases/download/v1.0.0/assets-pack.zip
 https://github.com/zhulinyv/astrbot_plugin_promilia_wiki/releases/download/v1.0.0/assets-full.zip
 ```
 
-把它填进插件配置 **「离线图片包下载地址」**，管理员发送 `ap资源包` 即可安装到本地（约 1528 张，22.7MB）。
-未安装时自动退回在线图片（`https://promilia.wiki/...`），功能不受影响，只是加载稍慢。
+### 手动下载并使用（以完整包为例）
+
+1. 下载 `assets-pack.zip`，**不要解压**。
+2. 找到插件数据目录：
+
+   ```
+   <AstrBot 根目录>/data/plugin_data/astrbot_plugin_promilia_wiki/
+   ```
+
+   例如本项目是 `astrbot_home/data/plugin_data/astrbot_plugin_promilia_wiki/`。也可以打开 AstrBot WebUI →「插件管理」→「蓝色星原 Wiki」查看它的数据目录。
+3. 把文件放进去，保持文件名为 `assets-pack.zip`：
+
+   ```
+   <AstrBot 根目录>/data/plugin_data/astrbot_plugin_promilia_wiki/assets-pack.zip
+   ```
+
+4. 在群里或私聊机器人发送：
+
+   ```
+   ap资源包 本地
+   ```
+
+   插件会自动解压到同目录的 `assets_pack/`，解压 4239 个文件约需 10 秒。
+5. 发送 `ap关于` 确认，出现「图片：离线包已安装」即生效。
+
+> 也可以跳过第 3–4 步：自己把 zip 解压成 `assets_pack/` 目录放在同一位置，然后重启 AstrBot，效果相同。
+> 装包后渲染会自动切到本地浏览器模式——远程文转图取不到 `file://` 图片。
+
+### 让机器人自己下载
+
+不想手动搬文件的话，把 `assets-pack.zip` 的直链填进配置 **「离线图片包下载地址」**（`assets_pack_url`），管理员发送 `ap资源包` 即可。
+
+### 自己重新生成
+
+```bash
+python scripts/build_data.py                          # 缩略图包 dist/assets-full.zip
+python scripts/build_assets_full.py --raw --workers 40 # 全离线包 dist/assets-pack.zip，原图直存
+python scripts/build_assets_full.py --dry-run          # 只统计会下载哪些图片
+```
+
+脚本会把图片按原 URL 路径镜像存放，运行时直接按路径命中，不需要额外映射。`/api/media/` 下的灵子原画（2400×1350，单张 1–3MB）不在包内——卡片用的是索引小图。
+
+未安装任何包时自动退回在线图片，功能不受影响，只是加载稍慢。
 
 ## 配置
 
