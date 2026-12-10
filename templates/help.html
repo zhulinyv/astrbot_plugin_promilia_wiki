@@ -1,0 +1,80 @@
+<style>
+.wk{box-sizing:border-box;width:720px;margin:0 auto;padding:16px;border-radius:18px;
+  background:radial-gradient(120% 90% at 100% 0%,rgba(58,160,255,.16) 0%,rgba(58,160,255,0) 55%),
+             linear-gradient(180deg,#161d2b 0%,#0f1420 100%);
+  border:1px solid rgba(111,211,255,.16);
+  box-shadow:0 18px 44px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.05);
+  color:#e8f1fb;font-family:"Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC",sans-serif;
+  font-size:13px;line-height:1.6;}
+.wk .head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+.wk .head-l{min-width:0;}
+.wk .title{display:flex;align-items:center;gap:9px;font-size:24px;font-weight:700;letter-spacing:.6px;color:#fff;}
+.wk .tb{display:block;width:4px;height:21px;border-radius:2px;background:linear-gradient(180deg,#6fd3ff,#3aa0ff);box-shadow:0 0 10px rgba(111,211,255,.7);}
+.wk .sub{margin-top:3px;font-size:12px;color:#8fa3bb;letter-spacing:.2px;}
+.wk .ver{flex:none;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;color:#ffd479;
+  border:1px solid rgba(255,212,121,.38);background:rgba(255,212,121,.09);letter-spacing:.4px;}
+.wk .rule{height:1px;margin:11px 0 10px;background:linear-gradient(90deg,rgba(111,211,255,.55),rgba(111,211,255,.08) 60%,rgba(111,211,255,0));}
+.wk .grid{display:flex;flex-wrap:wrap;gap:10px;}
+.wk .g{box-sizing:border-box;width:calc(50% - 5px);padding:11px 12px 9px;border-radius:12px;
+  background:linear-gradient(180deg,rgba(58,160,255,.10),rgba(58,160,255,.028));
+  border:1px solid rgba(111,211,255,.13);}
+.wk .g.wide{width:100%;}
+.wk .gh{display:flex;align-items:center;gap:10px;}
+.wk .gi{flex:none;width:44px;height:44px;border-radius:10px;object-fit:cover;
+  background:rgba(0,0,0,.28);border:1px solid rgba(111,211,255,.16);}
+.wk .gt{min-width:0;}
+.wk .gn{font-size:15px;font-weight:700;color:#ffffff;letter-spacing:.3px;}
+.wk .gd{font-size:11px;color:#7f93aa;margin-top:1px;}
+.wk .cmds{margin-top:9px;padding-top:8px;border-top:1px dashed rgba(111,211,255,.14);}
+.wk .cmd{display:flex;align-items:baseline;gap:6px;font-size:12px;line-height:1.9;}
+.wk .cc{flex:none;color:#6fd3ff;font-weight:600;letter-spacing:.2px;}
+.wk .ca{flex:none;color:#556a84;font-size:11px;}
+.wk .cd{min-width:0;color:#a8bccf;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.wk .ex{margin-top:12px;}
+.wk .exl{font-size:11px;color:#6d8098;letter-spacing:1px;margin-bottom:6px;}
+.wk .chips{display:flex;flex-wrap:wrap;gap:7px;}
+.wk .chip{padding:4px 11px;border-radius:999px;font-size:12px;color:#cfe8ff;
+  background:rgba(111,211,255,.08);border:1px solid rgba(111,211,255,.22);}
+.wk .foot{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin-top:12px;padding-top:9px;border-top:1px solid rgba(255,255,255,.06);
+  font-size:11px;color:#5f738b;}
+.wk .foot b{color:#8fa3bb;font-weight:600;}
+</style>
+<div class="wk">
+  <div class="head">
+    <div class="head-l">
+      <div class="title"><span class="tb"></span>{{ title }}</div>
+      <div class="sub">{{ subtitle }}</div>
+    </div>
+    <div class="ver">{{ version }}</div>
+  </div>
+  <div class="rule"></div>
+  <div class="grid">
+    {% for g in groups %}
+    <div class="g{% if loop.last and (loop.length % 2 == 1) %} wide{% endif %}">
+      <div class="gh">
+        <img class="gi" src="{{ g.icon }}" alt="">
+        <div class="gt">
+          <div class="gn">{{ g.name }}</div>
+          <div class="gd">{{ g.desc }}</div>
+        </div>
+      </div>
+      <div class="cmds">
+        {% for c in g.commands[:3] %}
+        <div class="cmd"><span class="cc">{{ c.cmd }}</span><span class="ca">→</span><span class="cd">{{ c.desc }}</span></div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="ex">
+    <div class="exl">示例命令</div>
+    <div class="chips">
+      {% for e in examples %}<span class="chip">{{ e }}</span>{% endfor %}
+    </div>
+  </div>
+  <div class="foot">
+    <span>{{ footer }}</span>
+    <span>前缀 <b>{{ prefix }}</b></span>
+  </div>
+</div>

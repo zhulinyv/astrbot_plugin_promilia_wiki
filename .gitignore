@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.runtime/
+dist/
+templates/_preview/
+SPEC.md
+.ruff_cache/

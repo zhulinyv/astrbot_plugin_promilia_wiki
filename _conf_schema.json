@@ -1,0 +1,91 @@
+{
+  "wiki_base_url": {
+    "type": "string",
+    "description": "Wiki 站点地址",
+    "default": "https://promilia.wiki",
+    "hint": "数据与图片都来自这个站点，通常不需要修改。"
+  },
+  "request_timeout": {
+    "type": "int",
+    "description": "网络请求超时（秒）",
+    "default": 20
+  },
+  "enable_image": {
+    "type": "bool",
+    "description": "使用图片卡片回复",
+    "default": true,
+    "hint": "关闭后改为纯文本回复（更省流量、更快）。"
+  },
+  "image_quality": {
+    "type": "int",
+    "description": "卡片图片质量（JPEG 1-100）",
+    "default": 88
+  },
+  "card_max_items": {
+    "type": "int",
+    "description": "列表卡片最多展示条目数",
+    "default": 24,
+    "slider": {
+      "min": 6,
+      "max": 60,
+      "step": 6
+    }
+  },
+  "enable_scheduler": {
+    "type": "bool",
+    "description": "启用定时订阅推送",
+    "default": true
+  },
+  "price_check_hours": {
+    "type": "int",
+    "description": "商品价格巡检间隔（小时）",
+    "default": 6,
+    "slider": {
+      "min": 1,
+      "max": 24,
+      "step": 1
+    }
+  },
+  "assets_mode": {
+    "type": "string",
+    "description": "图片资源来源",
+    "default": "auto",
+    "options": [
+      "auto",
+      "online",
+      "local"
+    ],
+    "labels": [
+      "自动（有本地包则优先）",
+      "始终在线",
+      "仅本地包"
+    ]
+  },
+  "assets_pack_url": {
+    "type": "string",
+    "description": "离线图片包下载地址",
+    "default": "",
+    "hint": "留空则使用在线图片。填写 zip 直链后，管理员可用 ap资源包 下载安装。"
+  },
+  "enable_user_data": {
+    "type": "bool",
+    "description": "启用账号数据（data.json）导入",
+    "default": false,
+    "hint": "需要用户从星图导出 data.json 后发文件给机器人。开启前请阅读 docs/account-data-feasibility.md。"
+  },
+  "user_data_max_mb": {
+    "type": "int",
+    "description": "data.json 最大体积（MB）",
+    "default": 20
+  },
+  "admin_only_update": {
+    "type": "bool",
+    "description": "仅管理员可刷新数据/安装资源包",
+    "default": true
+  },
+  "debug": {
+    "type": "bool",
+    "description": "输出调试日志",
+    "default": false
+  }
+}

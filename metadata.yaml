@@ -1,0 +1,29 @@
+name: astrbot_plugin_promilia_wiki
+author: zhuli
+version: "1.0.0"
+desc: |
+  蓝色星原：旅谣 Wiki 查询插件，数据来自 promilia.wiki。
+
+  - 角色 / 奇波 / 装备 / 灵子 / 物品 / 料理 / 家园 等 16 个图鉴分类的查询与筛选
+  - 全部指令以 `ap` 开头，支持内置别名（`ap阿比攻略` = `ap阿比图鉴`）
+  - `ap帮助` 输出与鸣潮 XutheringWavesUID 同风格的攻略图
+  - 家园商店限购、每周/每月刷新与商品涨价订阅推送
+  - 可选：导入星图导出的 data.json，查询自己的抽卡记录与库存
+display_name: 蓝色星原 Wiki
+short_desc: promilia.wiki 图鉴查询 + 商店刷新订阅
+repo: https://github.com/zhulinyv/astrbot_plugin_promilia_wiki
+category: game
+tags:
+  - 蓝色星原
+  - promilia
+  - wiki
+  - 图鉴
+  - 游戏
+support_platforms:
+  - aiocqhttp
+  - qq_official
+  - telegram
+  - lark
+  - discord
+  - webchat
+astrbot_version: ">=4.16,<5"

@@ -1,0 +1,66 @@
+<style>
+.wk{box-sizing:border-box;width:720px;margin:0 auto;padding:16px;border-radius:18px;
+  background:radial-gradient(110% 70% at 100% 0%,rgba(58,160,255,.14) 0%,rgba(58,160,255,0) 55%),
+             linear-gradient(180deg,#161d2b 0%,#0f1420 100%);
+  border:1px solid rgba(111,211,255,.16);
+  box-shadow:0 18px 44px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.05);
+  color:#e8f1fb;font-family:"Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC",sans-serif;
+  font-size:13px;line-height:1.6;}
+.wk .head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;}
+.wk .hl{min-width:0;}
+.wk .title{display:flex;align-items:center;gap:9px;font-size:21px;font-weight:700;color:#fff;letter-spacing:.5px;}
+.wk .tb{display:block;width:4px;height:19px;border-radius:2px;background:linear-gradient(180deg,#6fd3ff,#3aa0ff);box-shadow:0 0 10px rgba(111,211,255,.7);}
+.wk .sub{margin-top:3px;font-size:12px;color:#8fa3bb;}
+.wk .rule{height:1px;margin:10px 0 12px;background:linear-gradient(90deg,rgba(111,211,255,.5),rgba(111,211,255,0));}
+.wk .group{margin-top:12px;}
+.wk .group:first-of-type{margin-top:0;}
+.wk .gh{display:flex;align-items:center;gap:8px;margin-bottom:7px;}
+.wk .gb{display:block;width:3px;height:14px;border-radius:2px;background:linear-gradient(180deg,#6fd3ff,#3aa0ff);}
+.wk .gn{font-size:14px;font-weight:700;color:#fff;letter-spacing:.4px;}
+.wk .gc{font-size:11px;color:#6d8098;}
+.wk .gl{flex:1;height:1px;background:linear-gradient(90deg,rgba(111,211,255,.25),rgba(111,211,255,0));}
+.wk .items{display:flex;flex-wrap:wrap;gap:7px;}
+.wk .it{box-sizing:border-box;width:calc((100% - 14px)/3);height:48px;display:flex;align-items:center;gap:8px;
+  padding:0 9px;border-radius:10px;background:rgba(255,255,255,.032);
+  border:1px solid rgba(111,211,255,.10);}
+.wk .av{flex:none;width:32px;height:32px;border-radius:50%;object-fit:cover;
+  background:rgba(0,0,0,.3);border:1px solid rgba(111,211,255,.18);}
+.wk .tx{flex:1;min-width:0;}
+.wk .nm{font-size:12.5px;color:#e8f1fb;font-weight:600;line-height:1.35;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.wk .sb2{font-size:10px;color:#8497ad;line-height:1.4;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.wk .foot{margin-top:13px;padding-top:9px;border-top:1px solid rgba(255,255,255,.06);
+  font-size:11px;color:#5f738b;}
+</style>
+<div class="wk">
+  <div class="head">
+    <div class="hl">
+      <div class="title"><span class="tb"></span>{{ title }}</div>
+      {% if subtitle is defined and subtitle %}<div class="sub">{{ subtitle }}</div>{% endif %}
+    </div>
+  </div>
+  <div class="rule"></div>
+  {% for g in groups %}
+  <div class="group">
+    <div class="gh">
+      <span class="gb"></span>
+      <span class="gn">{{ g.name }}</span>
+      <span class="gc">{{ g['items']|length }} 项</span>
+      <span class="gl"></span>
+    </div>
+    <div class="items">
+      {% for it in g['items'] %}
+      <div class="it">
+        {% if it.img is defined and it.img %}<img class="av" src="{{ it.img }}" alt="">{% endif %}
+        <div class="tx">
+          <div class="nm">{{ it.name }}</div>
+          {% if it.sub is defined and it.sub %}<div class="sb2">{{ it.sub }}</div>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+  <div class="foot">{{ footer }}</div>
+</div>

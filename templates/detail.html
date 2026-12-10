@@ -1,0 +1,100 @@
+<style>
+.wk{box-sizing:border-box;width:720px;margin:0 auto;padding:16px;border-radius:18px;
+  background:radial-gradient(120% 70% at 0% 0%,rgba(58,160,255,.14) 0%,rgba(58,160,255,0) 55%),
+             linear-gradient(180deg,#161d2b 0%,#0f1420 100%);
+  border:1px solid rgba(111,211,255,.16);
+  box-shadow:0 18px 44px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.05);
+  color:#e8f1fb;font-family:"Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC",sans-serif;
+  font-size:13px;line-height:1.6;}
+.wk .top{display:flex;align-items:flex-start;gap:14px;}
+.wk .pic{flex:none;width:200px;height:240px;border-radius:14px;overflow:hidden;
+  box-sizing:border-box;padding:6px;
+  background:linear-gradient(165deg,#eaf3fb 0%,#c9dcec 55%,#b3cbe2 100%);
+  border:1px solid rgba(255,255,255,.22);box-shadow:0 6px 18px rgba(0,0,0,.35);}
+.wk .pic img{display:block;width:100%;height:100%;object-fit:contain;}
+.wk .info{flex:1;min-width:0;padding-top:2px;}
+.wk .mod{display:inline-block;padding:1px 8px;border-radius:6px;font-size:11px;font-weight:600;
+  letter-spacing:1px;color:#ffd479;border:1px solid rgba(255,212,121,.35);background:rgba(255,212,121,.09);}
+.wk .nm{margin-top:7px;font-size:28px;font-weight:700;line-height:1.25;color:#fff;letter-spacing:.5px;
+  word-break:break-word;}
+.wk .st{margin-top:3px;font-size:12px;color:#8fa3bb;}
+.wk .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;}
+.wk .tag{padding:2px 9px;border-radius:999px;font-size:11px;color:#bfe9ff;
+  background:rgba(111,211,255,.10);border:1px solid rgba(111,211,255,.28);}
+.wk .attrs{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px;}
+.wk .at{box-sizing:border-box;width:calc(50% - 3px);display:flex;align-items:baseline;gap:8px;
+  padding:4px 9px;border-radius:8px;background:rgba(255,255,255,.035);
+  border:1px solid rgba(255,255,255,.05);}
+.wk .atl{flex:none;min-width:44px;font-size:11px;color:#7f93aa;}
+.wk .atv{min-width:0;font-size:12.5px;font-weight:600;color:#ffffff;overflow:hidden;
+  white-space:nowrap;text-overflow:ellipsis;}
+.wk .secs{margin-top:15px;}
+.wk .sec{margin-top:14px;}
+.wk .sec:first-child{margin-top:0;}
+.wk .sh{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.wk .sb{display:block;width:3px;height:15px;border-radius:2px;background:linear-gradient(180deg,#6fd3ff,#3aa0ff);}
+.wk .sname{font-size:14px;font-weight:700;color:#fff;letter-spacing:.4px;}
+.wk .sline{flex:1;height:1px;background:linear-gradient(90deg,rgba(111,211,255,.28),rgba(111,211,255,0));}
+.wk .text{font-size:12.5px;line-height:1.75;color:#b9cade;white-space:pre-wrap;word-break:break-word;
+  padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05);}
+.wk .rows{}
+.wk .row{display:flex;align-items:baseline;gap:8px;padding:5px 2px;
+  border-bottom:1px dashed rgba(111,211,255,.11);}
+.wk .row:last-child{border-bottom:none;}
+.wk .rn{flex:none;width:96px;font-size:12.5px;font-weight:600;color:#cfe4f7;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.wk .rx{flex:none;padding:0 6px;border-radius:5px;font-size:10px;line-height:1.7;color:#ffd479;
+  background:rgba(255,212,121,.10);border:1px solid rgba(255,212,121,.28);}
+.wk .rd{flex:1;min-width:0;font-size:12px;color:#97abc0;word-break:break-word;}
+.wk .foot{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin-top:14px;padding-top:9px;border-top:1px solid rgba(255,255,255,.06);}
+.wk .src{font-size:11px;color:#5f738b;word-break:break-all;}
+.wk .qr{flex:none;width:64px;height:64px;padding:3px;border-radius:6px;
+  box-sizing:content-box;background:#fff;}
+.wk .qr img{display:block;width:100%;height:100%;object-fit:contain;}
+</style>
+<div class="wk">
+  <div class="top">
+    <div class="pic">{% if image is defined and image %}<img src="{{ image }}" alt="">{% endif %}</div>
+    <div class="info">
+      <span class="mod">{{ module_name }}</span>
+      <div class="nm">{{ title }}</div>
+      {% if subtitle is defined and subtitle %}<div class="st">{{ subtitle }}</div>{% endif %}
+      {% if tags is defined and tags %}
+      <div class="tags">{% for t in tags %}<span class="tag">{{ t }}</span>{% endfor %}</div>
+      {% endif %}
+      {% if attrs is defined and attrs %}
+      <div class="attrs">
+        {% for a in attrs %}
+        <div class="at"><span class="atl">{{ a.label }}</span><span class="atv">{{ a.value }}</span></div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% if sections is defined and sections %}
+  <div class="secs">
+    {% for s in sections %}
+    <div class="sec">
+      <div class="sh"><span class="sb"></span><span class="sname">{{ s.title }}</span><span class="sline"></span></div>
+      {% if s.text is defined and s.text %}<div class="text">{{ s.text }}</div>{% endif %}
+      {% if s.rows is defined and s.rows %}
+      <div class="rows">
+        {% for r in s.rows %}
+        <div class="row">
+          <span class="rn">{{ r.name }}</span>
+          {% if r.extra is defined and r.extra %}<span class="rx">{{ r.extra }}</span>{% endif %}
+          <span class="rd">{{ r.desc }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="foot">
+    <span class="src">{{ footer }}</span>
+    {% if qrcode is defined and qrcode %}<span class="qr"><img src="{{ qrcode }}" alt=""></span>{% endif %}
+  </div>
+</div>

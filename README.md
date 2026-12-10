@@ -1,0 +1,143 @@
+# 蓝色星原 Wiki · AstrBot 插件
+
+《蓝色星原：旅谣》资料查询插件，数据来自 [promilia.wiki](https://promilia.wiki)。
+全部指令以 `ap` 开头，支持别名、分类筛选、卡片出图，以及商店刷新 / 商品价格订阅推送。
+
+![帮助](docs/preview/help.png)
+
+| 角色详情 | 列表 |
+|---|---|
+| ![详情](docs/preview/detail.png) | ![列表](docs/preview/list.png) |
+
+![商店](docs/preview/shop.png)
+
+## 功能
+
+- **16 个图鉴分类**：角色 23、奇波 215、装备 147、灵子 77、物品 1220、料理 253、家园 1831、成就 456、副本 170、日渡尘影 35、奇波对决 93、敌人 390、载具 16、阅读物 114、教程 370、剧情 162，共 **5572 条**。
+- **内置别名**：`ap阿比攻略` = `ap阿比图鉴` = `ap阿比`；`ap角色` = `ap英雄` = `ap人物`。
+- **分类 → 筛选 → 详情** 三层渐进：先 `ap图鉴` 看总览，再 `ap奇波` 看列表，最后 `ap奇波 火` / `ap小芽狐` 精确定位。
+- **图片卡片**：帮助面板、详情卡、列表卡、商店卡，AstrBot 内置 HTML 渲染，无需自备浏览器。
+- **定时订阅**：每日 04:00 / 每周一 04:00 / 每月 1 日 04:00 的限购刷新提醒；指定商品的价格变动提醒。
+- **断网可用**：随包缓存了 16 个模块的目录数据，站点不通时列表仍能查。
+- **可选账号数据**：导入星图导出的 `data.json`，查看抽卡统计（默认关闭，原因见 [docs/account-data-feasibility.md](docs/account-data-feasibility.md)）。
+
+## 安装
+
+```bash
+cd AstrBot/data/plugins
+git clone https://github.com/zhulinyv/astrbot_plugin_promilia_wiki
+```
+
+或在 WebUI「插件市场」搜索「蓝色星原」安装。依赖 `pypinyin`、`rapidfuzz`（可选，缺了会自动降级为纯文本匹配）。
+
+## 指令
+
+| 指令 | 别名 | 说明 |
+|---|---|---|
+| `ap` / `ap帮助` | `aphelp` `ap菜单` `ap指令` | 帮助图 |
+| `ap图鉴` | `ap分类` `ap目录` | 16 个分类总览 |
+| `ap角色` | `ap英雄` `ap人物` | 角色列表 |
+| `ap奇波` | `ap宠物` `ap精灵` | 奇波列表 |
+| `ap装备` | `ap武器` `ap防具` `ap饰品` | 装备列表 |
+| `ap灵子` `ap物品` `ap料理` `ap家园` `ap成就` `ap副本` `ap敌人` `ap载具` `ap阅读物` `ap教程` `ap剧情` `ap日渡尘影` `ap奇波对决` | 见 `ap帮助` | 其余分类 |
+| `ap阿比` | `ap阿比攻略` `ap阿比图鉴` `ap阿比详情` | 条目详情 |
+| `ap寒悠悠技能` | `ap寒悠悠天赋` | 只看技能段落 |
+| `ap奇波 火` | `ap奇波 元素=火` | 按属性/稀有度/职业等筛选 |
+| `ap角色 5星` | `ap装备 5星` | 按稀有度筛选 |
+| `ap商店` | `ap限购` `ap刷新` | 家园商店限购总览 |
+| `ap商店 种子` | `ap商店 每周` | 按关键词 / 刷新周期筛选商品 |
+| `ap订阅 每日` / `每周` / `每月` | `ap提醒 每周` | 订阅限购刷新推送 |
+| `ap订阅 金麦种子` | `ap关注 金麦种子` | 订阅该商品价格变动 |
+| `ap订阅列表` | `ap我的订阅` | 查看订阅 |
+| `ap取消订阅 每周` / `ap取消订阅 全部` | `ap退订 …` | 取消订阅 |
+| `ap导入` | — | 导入 data.json（需开启配置） |
+| `ap我的` / `ap抽卡` | — | 账号数据摘要 / 抽卡统计 |
+| `ap更新数据` | `ap同步` | 刷新站点缓存（管理员） |
+| `ap资源包` | `ap图片包` | 下载离线图片包（管理员） |
+| `ap关于` | `ap状态` | 版本与连通性 |
+
+> 插件不强制唤醒前缀：`ap帮助`、`/ap帮助`、`@机器人 ap帮助` 都能触发；以 `ap` 开头但不像指令的句子（如 `apple好吃`）会被放行给 LLM。
+
+## 数据来源
+
+站点把全部内容暴露成了静态 gzip JSON：
+
+```
+https://promilia.wiki/content/v2/catalogs/{module}.json.gz      # 目录（含分类、图标、摘要）
+https://promilia.wiki/content/v2/details/{module}/{id}.json.gz  # 详情（属性、技能、材料）
+https://promilia.wiki/media/...                                 # 图片
+```
+
+- 目录数据随包内置（`data/index.json`，1.6MB，加载约 15ms），保证离线可用。
+- 详情按需拉取并缓存 7 天，放在 `data/plugin_data/astrbot_plugin_promilia_wiki/cache/`。
+- 站点版本号会显示在帮助卡右上角（当前 `1.0.0.30`）。数据更新后重新执行 `python scripts/build_data.py` 即可刷新索引。
+
+## 图片资源包
+
+插件发布包控制在 16MB 以内，因此只内置了少量必要图片（角色头像、分类图标，约 2.3MB）。
+完整图片包是独立产物：
+
+```bash
+python scripts/build_data.py          # 生成 dist/assets-full.zip（约 22MB，1528 张）
+```
+
+把 zip 传到 GitHub Release，把直链填进插件配置 **「离线图片包下载地址」**，管理员发送 `ap资源包` 即可安装到本地。
+未安装时自动退回在线图片（`https://promilia.wiki/...`），功能不受影响，只是加载稍慢。
+
+## 账号数据（可选）
+
+**结论：不能像 App 那样直接读取账号，只能导入用户自己导出的 `data.json`。**
+
+`base.apk`（蓝色星原小助手 / 星图）通过本地 VPN 抓取游戏 KCP 流量、做 gate 握手与密钥派生后解密协议帧，才能拿到抽卡记录等数据。这套链路依赖同机运行、系统 VPN 权限和游戏登录态，无法在 AstrBot 插件里复刻，也有违反用户协议的风险。
+
+插件采用的是折中方案：用户自己导出 `data.json`，把文件发给机器人，插件本地解析后提供抽卡统计、库存摘要等查询。默认关闭，需在配置里开启「启用账号数据导入」。
+
+支持两种格式：
+
+- `yoyo-data`（promilia.wiki 导入协议，星图桌面版导出）：角色、物品、抽卡、商店、库存等分区；
+- `lsxy-gacha`（官方小助手 App 导出）：仅抽卡记录，`stars` 缺失时按本地索引反推星级。
+
+详见 [docs/account-data-feasibility.md](docs/account-data-feasibility.md)。
+
+## 配置
+
+| 配置项 | 默认 | 说明 |
+|---|---|---|
+| `enable_image` | true | 关闭后全部改纯文本 |
+| `image_quality` | 88 | 卡片 JPEG 质量 |
+| `card_max_items` | 24 | 列表卡最多条目数 |
+| `enable_scheduler` | true | 定时推送总开关 |
+| `price_check_hours` | 6 | 价格巡检间隔 |
+| `assets_mode` | auto | auto / online / local |
+| `assets_pack_url` | 空 | 离线图片包直链 |
+| `enable_user_data` | false | 是否允许导入 data.json |
+
+## 开发
+
+```bash
+python scripts/build_data.py     # 抓取站点数据 → data/、assets/mini、dist/assets-full.zip
+python scripts/selftest.py       # 核心逻辑自检（索引、解析、模板）
+python scripts/stub_test.py      # 用桩模拟 AstrBot，跑通全部指令链路
+python scripts/preview_cards.py  # 用本机 Chrome 渲染 4 张卡片预览
+python scripts/package.py        # 打包发布 zip 并检查 16MB 限制
+```
+
+目录结构：
+
+```
+main.py                 # 指令入口、渲染、订阅交互
+core/index.py           # 索引与搜索（精确/前缀/拼音/模糊）
+core/parser.py          # ap 指令解析
+core/aliasbook.py       # 模块名、动作词、昵称别名表
+core/wiki.py            # 站点数据访问 + 缓存
+core/render.py          # 卡片数据 → 模板 / 文本兜底
+core/scheduler.py       # 刷新与价格订阅
+core/assets.py          # 在线/内置/离线包图片解析
+core/userdata.py        # data.json 导入与查询
+templates/*.html        # Jinja2 卡片模板
+data/index.json         # 随包索引
+```
+
+## 免责声明
+
+非官方工具，与《蓝色星原：旅谣》开发/运营方无关。游戏文本、立绘与图标版权归原权利方所有，数据与图片均来自 promilia.wiki 的公开页面。请勿用于商业用途。
