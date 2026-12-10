@@ -589,6 +589,8 @@ def build_shop(
         if not arr:
             continue
         arr.sort(key=lambda x: (x.get("shop") or "", x.get("price") or 0))
+        if len(arr) > limit:
+            arr = arr[:limit]
         tabs.append(
             {
                 "name": f"{CYCLE_LABEL[cyc]} · {len(arr)}",

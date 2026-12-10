@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 from datetime import datetime
 from typing import Awaitable, Callable
 
@@ -118,10 +119,12 @@ class Scheduler:
         send: Callable[[str, str], Awaitable[None]],
         log=None,
         store: "Subscriptions | None" = None,
+        push_card=None,
     ) -> None:
         self.client = client
         self.config = config
         self.send = send
+        self.push_card = push_card
         self.log = log
         self.store = store or Subscriptions()
         self._task: asyncio.Task | None = None
@@ -200,29 +203,40 @@ class Scheduler:
         text = "\n".join(lines)
         for umo in self.store.targets("shop"):
             try:
-                await self.send(umo, text)
+                if self.push_card:
+                    await self.push_card(umo, "shop", items, text)
+                else:
+                    await self.send(umo, text)
             except Exception as e:  # noqa: BLE001
                 self._info(f"推送失败 {umo}: {e}")
 
     # ------------------------------------------------------------------ 行情
     async def _check_market(self) -> None:
         try:
-            text = await self.client.market_today_text()
+            quotes = await self.client.market_quotes()
         except Exception as e:  # noqa: BLE001
             self._info(f"拉取行情失败：{e}")
             return
-        if not text or "待同步" in text:
+        if quotes.get("empty"):
             return
-        h = hashlib.sha1(text.encode("utf-8")).hexdigest()
+        h = hashlib.sha1(
+            json.dumps(quotes, ensure_ascii=False, sort_keys=True).encode("utf-8")
+        ).hexdigest()
         if h == self.store.market_hash:
             return
         self.store.market_hash = h
-        self.store.market_text = text
         self.store.save()
 
-        msg = "\n".join(["【收购行情变动】", text.strip()[:600]])
+        lines = [quotes.get("headline", "")]
+        for it in quotes.get("items", [])[:6]:
+            for t in it.get("tiers", [])[:6]:
+                lines.append(f"{it['name']} {t['q']} {t['pct']} {t['base']}→{t['after']}")
+        text = "\n".join(x for x in lines if x)
         for umo in self.store.targets("market"):
             try:
-                await self.send(umo, msg)
+                if self.push_card:
+                    await self.push_card(umo, "market", quotes, text)
+                else:
+                    await self.send(umo, text)
             except Exception as e:  # noqa: BLE001
                 self._info(f"推送失败 {umo}: {e}")

@@ -127,6 +127,7 @@ class PromiliaWikiPlugin(Star):
                     self._push,
                     logger,
                     store=self.store,
+                    push_card=self._push_card,
                 )
                 await self.scheduler.start()
         except Exception as e:  # noqa: BLE001
@@ -143,6 +144,36 @@ class PromiliaWikiPlugin(Star):
         from astrbot.api.event import MessageChain
 
         await self.context.send_message(umo, MessageChain().message(text))
+
+    async def _push_card(self, umo: str, kind: str, data, text: str) -> None:
+        """订阅推送：优先渲染成卡片图片，失败则退回纯文本。"""
+        from astrbot.api.event import MessageChain
+        from jinja2 import Template
+
+        try:
+            if kind == "shop":
+                payload = render.build_shop(  # type: ignore[arg-type]
+                    data, self.resolver, limit=48  # type: ignore[arg-type]
+                )
+                template, text_fn = "shop", render.text_shop
+            else:
+                payload = render.build_market(
+                    data, self.index, self.resolver  # type: ignore[arg-type]
+                )
+                template, text_fn = "market", render.text_market
+
+            html = Template(render.tpl(template)).render(**payload)
+            path = await __import__("asyncio").to_thread(render_html, html)
+            if path:
+                await self.context.send_message(
+                    umo, MessageChain().file_image(str(path))
+                )
+                logger.info(f"[promilia-wiki] {kind} 图片推送已发送")
+                return
+            await self._push(umo, text_fn(payload))
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[promilia-wiki] {kind} 图片推送失败，改用文本：{e}")
+            await self._push(umo, text)
 
     # ------------------------------------------------------------------ 入口
     @filter.regex(AP_RE.pattern, flags=re.IGNORECASE)
