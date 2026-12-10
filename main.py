@@ -307,6 +307,7 @@ class PromiliaWikiPlugin(Star):
             self.resolver,  # type: ignore[arg-type]
             section=cmd.section,
             wiki_url=top.href,
+            index=self.index,
         )
         async for r in self._card(event, "detail", payload, render.text_detail):
             yield r
@@ -467,16 +468,39 @@ class PromiliaWikiPlugin(Star):
         if not self.config.get("enable_user_data", False):
             yield event.plain_result(
                 "账号数据导入默认关闭。\n"
-                "原因：蓝色星原没有官方公开的战绩接口，data.json 需要用官方「星图」桌面端抓包导出。\n"
+                "原因：蓝色星原没有官方公开的战绩接口，data.json 只能由用户自己导出。\n"
                 "如需开启，请管理员在插件配置里打开「启用账号数据（data.json）导入」。"
             )
             return
 
-        raw = await self._extract_file(event)
+        # 方式二：ap导入 <直链>
+        raw = None
+        arg = (cmd.args[0] if cmd.args else "").strip()
+        if arg.startswith(("http://", "https://")):
+            try:
+                client = await self.client._cli()  # type: ignore[union-attr]
+                r = await client.get(arg)
+                r.raise_for_status()
+                raw = r.content
+            except Exception as e:  # noqa: BLE001
+                yield event.plain_result(f"下载失败：{e}")
+                return
+        elif arg == "本地":
+            inbox = data_dir() / "inbox.json"
+            if inbox.exists():
+                raw = inbox.read_bytes()
+        else:
+            raw = await self._extract_file(event)
+
         if raw is None:
             yield event.plain_result(
-                "请把星图导出的 data.json 作为「文件」发给我（不是图片/文本）。\n"
-                "导出步骤：星图 → 开始同步游戏数据 → 重新登录游戏 → 导出 data.json。"
+                "没收到文件。三种导入方式，任选一种：\n"
+                "1. 私聊机器人，把 data.json 当「文件」发过来（群里可能不支持文件，建议私聊）\n"
+                "2. 把文件传到任意直链/网盘直链，发 `ap导入 <链接>`\n"
+                "3. 管理员把文件放到插件数据目录后发 `ap导入 本地`\n\n"
+                "data.json 怎么来：电脑打开 promilia.wiki → 首页「下载与导入」→ 下载「星图桌面版」，\n"
+                "点「开始同步游戏数据」→ 重新登录游戏 → 导出 data.json。\n"
+                "（yoyo-data 不是软件，就是这份文件的格式名；官方小助手导出的 lsxy-gacha 也能读。）"
             )
             return
 
@@ -509,11 +533,15 @@ class PromiliaWikiPlugin(Star):
         for comp in getattr(event.message_obj, "message", []) or []:
             if not isinstance(comp, Comp.File):
                 continue
-            for attr in ("file", "url", "path"):
+            for attr in ("url", "file", "path", "file_"):
                 val = getattr(comp, attr, None)
                 if not val:
                     continue
                 try:
+                    if str(val).startswith("base64://"):
+                        import base64
+
+                        return base64.b64decode(str(val)[9:])
                     if str(val).startswith("http"):
                         client = await self.client._cli()  # type: ignore[union-attr]
                         r = await client.get(val)

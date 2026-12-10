@@ -38,7 +38,9 @@
 .wk .text{font-size:12.5px;line-height:1.75;color:#b9cade;white-space:pre-wrap;word-break:break-word;
   padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05);}
 .wk .rows{}
-.wk .row{display:flex;align-items:baseline;gap:8px;padding:5px 2px;
+.wk .ri{flex:none;width:22px;height:22px;border-radius:5px;object-fit:contain;
+  background:rgba(255,255,255,.05);align-self:center;}
+.wk .row{display:flex;align-items:center;gap:8px;padding:5px 2px;
   border-bottom:1px dashed rgba(111,211,255,.11);}
 .wk .row:last-child{border-bottom:none;}
 .wk .rn{flex:none;width:96px;font-size:12.5px;font-weight:600;color:#cfe4f7;
@@ -82,6 +84,7 @@
       <div class="rows">
         {% for r in s.rows %}
         <div class="row">
+          {% if r.img is defined and r.img %}<img class="ri" src="{{ r.img }}" alt="">{% endif %}
           <span class="rn">{{ r.name }}</span>
           {% if r.extra is defined and r.extra %}<span class="rx">{{ r.extra }}</span>{% endif %}
           <span class="rd">{{ r.desc }}</span>

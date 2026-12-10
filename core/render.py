@@ -219,12 +219,105 @@ def _attr_rows(attributes: Iterable[dict], limit: int = 8) -> list[dict]:
     return rows
 
 
-def _row(name: str, desc: str = "", extra: str = "") -> dict:
+def _row(name: str, desc: str = "", extra: str = "", img: str = "") -> dict:
     return {
         "name": truncate(name, 40),
         "desc": truncate(desc, 180),
         "extra": truncate(extra, 20),
+        "img": img or "",
     }
+
+
+def _img_url(node, resolver: AssetResolver) -> str:
+    if isinstance(node, dict):
+        return resolver.resolve(node.get("url") or "")
+    if isinstance(node, str):
+        return resolver.resolve(node)
+    return ""
+
+
+def _rec_img(item: dict, resolver: AssetResolver, index) -> str:
+    """推荐条目优先用本地索引里的小图，避免抓原站大图。"""
+    if index is not None:
+        eid = str(item.get("id") or "")
+        if eid:
+            e = index.find_id(eid)
+            if e and e.image:
+                return resolver.resolve(e.image)
+    return _img_url(item.get("image"), resolver)
+
+
+def _recommend_sections(
+    detail: dict, resolver: AssetResolver, index=None
+) -> list[dict]:
+    """角色/奇波的推荐配队、灵子、装备——攻略核心内容。"""
+    rec = detail.get("recommendations")
+    if not isinstance(rec, dict):
+        return []
+    out: list[dict] = []
+
+    formation = rec.get("formation") or []
+    rows = [
+        _row(
+            p.get("name", ""),
+            p.get("label", ""),
+            f"{p.get('slot')} 号位" if p.get("slot") else "",
+            _rec_img(p, resolver, index),
+        )
+        for p in formation[:4]
+        if isinstance(p, dict)
+    ]
+    if rows:
+        out.append({"title": "推荐配队", "rows": rows})
+
+    souls = rec.get("souls") or {}
+    if isinstance(souls, dict):
+        rows = []
+        for s in (souls.get("core") or [])[:3]:
+            if isinstance(s, dict):
+                rows.append(
+                    _row(
+                        s.get("name", ""),
+                        s.get("subtitle", ""),
+                        "核心",
+                        _rec_img(s, resolver, index),
+                    )
+                )
+        for s in (souls.get("alternatives") or [])[:3]:
+            if isinstance(s, dict):
+                rows.append(
+                    _row(
+                        s.get("name", ""),
+                        s.get("subtitle", ""),
+                        "备选",
+                        _rec_img(s, resolver, index),
+                    )
+                )
+        if rows:
+            out.append({"title": "推荐灵子", "rows": rows})
+
+    gear = rec.get("gear") or []
+    rows = []
+    for g in gear[:2]:
+        if not isinstance(g, dict):
+            continue
+        names = [
+            i.get("name", "") for i in (g.get("items") or []) if isinstance(i, dict)
+        ][:6]
+        lv = g.get("recommendedLevel")
+        first = next((i for i in (g.get("items") or []) if isinstance(i, dict)), {})
+        rows.append(
+            _row(
+                g.get("name", ""),
+                "、".join(names),
+                f"Lv.{lv}" if lv else "",
+                _rec_img(first, resolver, index),
+            )
+        )
+    if rows:
+        out.append({"title": "推荐装备", "rows": rows})
+
+    return out
 
 
 def build_detail(
@@ -233,6 +326,7 @@ def build_detail(
     resolver: AssetResolver,
     section: str | None = None,
     wiki_url: str = "",
+    index=None,
 ) -> dict:
     module = detail.get("module") or (entry.module if entry else "")
     title = detail.get("title") or (entry.title if entry else "")
@@ -250,9 +344,20 @@ def build_detail(
 
     sections: list[dict] = []
 
-    body = (detail.get("body") or detail.get("summary") or "").strip()
-    if body and len(body) <= 400:
-        sections.append({"title": "简介", "text": truncate(body, 380)})
+    # 设定向文案（简介/故事/语音）对攻略没用，只保留功能性说明
+    body = (detail.get("body") or "").strip()
+    keep_body = module in (
+        "items",
+        "food",
+        "vehicle",
+        "home",
+        "reading",
+        "guide",
+        "task",
+        "dungeon",
+    )
+    if body and keep_body and len(body) <= 400:
+        sections.append({"title": "说明", "text": truncate(body, 380)})
 
     # 技能（角色 / 奇波）
     skills = detail.get("skills") or []
@@ -264,10 +369,14 @@ def build_detail(
                     s.get("title") or s.get("name") or "",
                     s.get("body") or s.get("description") or "",
                     s.get("kind") or "",
+                    _img_url(s.get("image"), resolver),
                 )
             )
         if rows:
             sections.append({"title": "技能", "rows": rows})
+
+    # 推荐配队 / 灵子 / 装备（攻略核心）
+    sections.extend(_recommend_sections(detail, resolver, index))
 
     # 材料 / 产出
     for key, name in (
@@ -292,39 +401,16 @@ def build_detail(
         if rows:
             sections.append({"title": name, "rows": rows})
 
-    # 故事 / 语音
-    if section in (None, "voice"):
-        stories = detail.get("stories") or []
-        rows = []
-        for s in stories[:3]:
-            if isinstance(s, dict):
-                rows.append(
-                    _row(
-                        s.get("title") or s.get("name") or "",
-                        s.get("body") or s.get("text") or "",
-                    )
-                )
-        if rows:
-            sections.append({"title": "故事", "rows": rows})
-
-        voices = detail.get("voices") or []
-        if voices:
-            sections.append(
-                {"title": "语音", "text": f"收录 {len(voices)} 条语音，详见原站。"}
-            )
-
     if not sections:
         sections.append(
             {
-                "title": "描述",
+                "title": "说明",
                 "text": truncate(body or (entry.summary if entry else ""), 500),
             }
         )
 
-    if section in ("skill", "voice"):
-        sections = [
-            s for s in sections if s["title"] in ("技能", "语音", "故事")
-        ] or sections[:1]
+    if section == "skill":
+        sections = [s for s in sections if s["title"] == "技能"] or sections[:1]
 
     href = wiki_url or f"/{module}/{detail.get('id', '')}"
     return {
@@ -334,7 +420,7 @@ def build_detail(
         "image": resolver.resolve(image) if image else "",
         "tags": tags,
         "attrs": _attr_rows(detail.get("attributes") or []),
-        "sections": sections[:4],
+        "sections": sections[:5],
         "footer": f"promilia.wiki{href}",
     }
 

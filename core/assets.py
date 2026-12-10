@@ -63,7 +63,8 @@ class AssetResolver:
             return url_path
         if url_path.startswith("http://") or url_path.startswith("https://"):
             return url_path
-        if url_path.startswith("/api/"):
+        if url_path.startswith("/api/dataset/"):
+            # 站点已下线该接口，只剩 404
             return PLACEHOLDER
         if self.mode != "online":
             p = self.local_path(url_path)
