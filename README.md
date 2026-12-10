@@ -16,7 +16,7 @@
 - **16 个图鉴分类**：角色 23、奇波 215、装备 147、灵子 77、物品 1220、料理 253、家园 1831、成就 456、副本 170、日渡尘影 35、奇波对决 93、敌人 390、载具 16、阅读物 114、教程 370、剧情 162，共 **5572 条**。
 - **内置别名**：`ap阿比攻略` = `ap阿比图鉴` = `ap阿比`；`ap角色` = `ap英雄` = `ap人物`。
 - **分类 → 筛选 → 详情** 三层渐进：先 `ap图鉴` 看总览，再 `ap奇波` 看列表，最后 `ap奇波 火` / `ap小芽狐` 精确定位。
-- **图片卡片**：帮助面板、详情卡、列表卡、商店卡，AstrBot 内置 HTML 渲染，无需自备浏览器。
+- **图片卡片**：帮助面板、详情卡、列表卡、商店卡。优先走 AstrBot 官方文转图；连不上时自动用本机 Chrome/Edge 无头渲染兜底，无需 playwright。
 - **定时订阅**：每日 04:00 / 每周一 04:00 / 每月 1 日 04:00 的限购刷新提醒；指定商品的价格变动提醒。
 - **断网可用**：随包缓存了 16 个模块的目录数据，站点不通时列表仍能查。
 - **可选账号数据**：导入星图导出的 `data.json`，查看抽卡统计（默认关闭，原因见 [docs/account-data-feasibility.md](docs/account-data-feasibility.md)）。
@@ -112,6 +112,8 @@ https://github.com/zhulinyv/astrbot_plugin_promilia_wiki/releases/download/v1.0.
 | 配置项 | 默认 | 说明 |
 |---|---|---|
 | `enable_image` | true | 关闭后全部改纯文本 |
+| `render_mode` | auto | auto=先官方文转图后本地浏览器；official=仅官方；local=仅本地浏览器 |
+| `local_render_fallback` | true | 官方文转图失败时用本机 Chrome/Edge 兜底 |
 | `image_quality` | 88 | 卡片 JPEG 质量 |
 | `card_max_items` | 24 | 列表卡最多条目数 |
 | `enable_scheduler` | true | 定时推送总开关 |

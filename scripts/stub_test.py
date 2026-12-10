@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 WANT_IMAGE = "--image" in sys.argv
+BROKEN = "--broken" in sys.argv
 
 
 # --------------------------------------------------------------------- 桩
@@ -72,6 +73,8 @@ def build_stubs() -> dict:
             self.context = context
 
         async def html_render(self, tmpl, data, options=None, **_kw):
+            if BROKEN:
+                raise RuntimeError("stub: 文转图服务不可用")
             if not WANT_IMAGE:
                 raise RuntimeError("stub: 未启用图片渲染")
             out = Path(tempfile.gettempdir()) / "stub_card.png"

@@ -16,10 +16,38 @@
     "default": true,
     "hint": "关闭后改为纯文本回复（更省流量、更快）。"
   },
+  "render_mode": {
+    "type": "string",
+    "description": "卡片渲染方式",
+    "default": "auto",
+    "options": [
+      "auto",
+      "official",
+      "local"
+    ],
+    "labels": [
+      "自动（先官方后本地）",
+      "仅官方文转图",
+      "仅本地浏览器"
+    ],
+    "hint": "官方文转图需要外网；连不上时选「仅本地浏览器」，速度更快。"
+  },
   "image_quality": {
     "type": "int",
     "description": "卡片图片质量（JPEG 1-100）",
     "default": 88
+  },
+  "local_render_fallback": {
+    "type": "bool",
+    "description": "官方文转图不可用时用本机浏览器渲染",
+    "default": true,
+    "hint": "需要本机安装 Chrome 或 Edge，装不到会自动退回纯文本。"
+  },
+  "browser_path": {
+    "type": "string",
+    "description": "浏览器可执行文件路径（可选）",
+    "default": "",
+    "hint": "留空自动查找 Chrome / Edge。"
   },
   "card_max_items": {
     "type": "int",

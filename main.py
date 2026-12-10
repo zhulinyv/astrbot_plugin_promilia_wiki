@@ -21,6 +21,7 @@ if __package__ in (None, ""):  # pragma: no cover
     from core import aliasbook, parser, render, userdata
     from core.assets import AssetResolver
     from core.index import WikiIndex
+    from core.localrender import render_html
     from core.paths import data_dir
     from core.scheduler import CYCLES, Scheduler, Subscriptions
     from core.textutil import (
@@ -36,6 +37,7 @@ else:
     from .core import aliasbook, parser, render, userdata
     from .core.assets import AssetResolver
     from .core.index import WikiIndex
+    from .core.localrender import render_html
     from .core.paths import data_dir
     from .core.scheduler import CYCLES, Scheduler, Subscriptions
     from .core.textutil import (
@@ -191,20 +193,41 @@ class PromiliaWikiPlugin(Star):
         self, event: AstrMessageEvent, template: str, payload: dict, text_fn
     ):
         if self.config.get("enable_image", True):
+            tmpl = render.tpl(template)
+            mode = str(self.config.get("render_mode") or "auto")
+            # 1) AstrBot 官方渲染（远程文转图 / 自建端点）
             try:
+                if mode == "local":
+                    raise RuntimeError("配置为本地渲染")
                 options = {
                     "type": "jpeg",
                     "quality": int(self.config.get("image_quality") or 88),
                     "full_page": True,
                     "scale": "css",
                 }
-                url = await self.html_render(
-                    render.tpl(template), payload, options=options
-                )
+                url = await self.html_render(tmpl, payload, options=options)
                 yield event.image_result(url)
                 return
             except Exception as e:  # noqa: BLE001
-                logger.warning(f"[promilia-wiki] 卡片渲染失败，回退文本：{e}")
+                logger.warning(
+                    f"[promilia-wiki] 官方文转图不可用（{e}），尝试本地浏览器渲染"
+                )
+
+            # 2) 本机 Chrome / Edge 兜底
+            if self.config.get("local_render_fallback", True):
+                try:
+                    import asyncio
+
+                    from jinja2 import Template
+
+                    html = Template(tmpl).render(**payload)
+                    path = await asyncio.to_thread(render_html, html)
+                    if path:
+                        yield event.image_result(str(path))
+                        return
+                except Exception as e:  # noqa: BLE001
+                    logger.warning(f"[promilia-wiki] 本地渲染失败：{e}")
+
         yield event.plain_result(text_fn(payload))
 
     # ------------------------------------------------------------------ 指令
