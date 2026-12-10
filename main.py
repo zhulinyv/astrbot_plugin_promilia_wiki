@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 import sys
 from pathlib import Path
@@ -18,35 +17,25 @@ from astrbot.api.star import Context, Star
 # 兼容 AstrBot 以包 / 以脚本两种方式加载 main.py
 if __package__ in (None, ""):  # pragma: no cover
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from core import aliasbook, parser, render, userdata
+    from core import aliasbook, parser, render
     from core.assets import AssetResolver
     from core.index import WikiIndex
     from core.localrender import render_html
     from core.paths import data_dir
-    from core.scheduler import CYCLES, Scheduler, Subscriptions
+    from core.scheduler import Scheduler, Subscriptions
     from core.textutil import (
-        fmt_dt,
         norm_key,
-        next_daily,
-        next_monthly,
-        next_weekly,
-        now_cst,
     )
     from core.wiki import WikiClient, WikiError
 else:
-    from .core import aliasbook, parser, render, userdata
+    from .core import aliasbook, parser, render
     from .core.assets import AssetResolver
     from .core.index import WikiIndex
     from .core.localrender import render_html
     from .core.paths import data_dir
-    from .core.scheduler import CYCLES, Scheduler, Subscriptions
+    from .core.scheduler import Scheduler, Subscriptions
     from .core.textutil import (
-        fmt_dt,
         norm_key,
-        next_daily,
-        next_monthly,
-        next_weekly,
-        now_cst,
     )
     from .core.wiki import WikiClient, WikiError
 
@@ -64,6 +53,40 @@ HELP_TEXT = """「ap」开头即可使用，例如：
 · ap商店 种子                        查限购商品
 · ap订阅 每周                        订阅刷新提醒
 · ap帮助                             完整指令面板"""
+
+
+def _match_sub(text: str) -> tuple[str, str] | None:
+    """识别订阅/取消订阅指令，返回 (action, 参数)。"""
+    t = text.strip()
+    for p in ("取消订阅", "取消关注", "取消提醒", "退订"):
+        if t.startswith(p):
+            return "cancel", t[len(p) :].strip()
+    for p in ("订阅列表", "我的订阅"):
+        if t.startswith(p):
+            return "list", ""
+    for p in ("订阅", "关注", "提醒"):
+        if t.startswith(p):
+            rest = t[len(p) :].strip()
+            if rest in ("列表", "list"):
+                return "list", ""
+            return "add", rest
+    return None
+
+
+def _sub_text(d: dict) -> str:
+    shop = bool(d.get("shop"))
+    market = bool(d.get("market"))
+    if not shop and not market:
+        return (
+            "还没有订阅。\n"
+            "· ap订阅家园商店 —— 每日 04:00 限购刷新摘要\n"
+            "· ap订阅涨价货物 —— 收购行情变化提醒"
+        )
+    lines = ["【我的订阅】"]
+    lines.append(("✅" if shop else "⬜") + " 家园商店：每日 04:00 刷新推送")
+    lines.append(("✅" if market else "⬜") + " 涨价货物：收购行情变化推送")
+    lines.append("\n取消：ap取消订阅 家园商店 / 涨价货物 / 全部")
+    return "\n".join(lines)
 
 
 class PromiliaWikiPlugin(Star):
@@ -164,6 +187,12 @@ class PromiliaWikiPlugin(Star):
 
     # ------------------------------------------------------------------ 分发
     async def _dispatch(self, event: AstrMessageEvent, rest: str):
+        sub = _match_sub(rest)
+        if sub is not None:
+            async for r in self._cmd_sub_simple(event, sub[0], sub[1]):
+                yield r
+            return
+
         cmd = parser.parse(rest, self.index)  # type: ignore[arg-type]
         if self.config.get("debug"):
             logger.info(f"[promilia-wiki] {cmd}")
@@ -174,12 +203,10 @@ class PromiliaWikiPlugin(Star):
             "module_list": self._cmd_list,
             "detail": self._cmd_detail,
             "shop": self._cmd_shop,
+            "market": self._cmd_market,
             "subscribe": self._cmd_subscribe,
             "sublist": self._cmd_sublist,
             "unsub": self._cmd_unsub,
-            "import": self._cmd_import,
-            "me": self._cmd_me,
-            "gacha": self._cmd_gacha,
             "update": self._cmd_update,
             "pack": self._cmd_pack,
             "about": self._cmd_about,
@@ -195,13 +222,17 @@ class PromiliaWikiPlugin(Star):
         if self.config.get("enable_image", True):
             tmpl = render.tpl(template)
             mode = str(self.config.get("render_mode") or "auto")
+            # 装了离线图片包时必须本地渲染：远程文转图取不到 file:// 图片
+            pack_ready = bool(self.resolver and self.resolver.stats().get("pack"))
             # 1) AstrBot 官方渲染（远程文转图 / 自建端点）
             try:
                 if mode == "local":
                     raise RuntimeError("配置为本地渲染")
+                if mode == "auto" and pack_ready:
+                    raise RuntimeError("已安装离线图片包，改用本地渲染")
                 options = {
                     "type": "jpeg",
-                    "quality": int(self.config.get("image_quality") or 88),
+                    "quality": int(self.config.get("image_quality") or 95),
                     "full_page": True,
                     "scale": "css",
                 }
@@ -279,7 +310,8 @@ class PromiliaWikiPlugin(Star):
             entries,
             facet=cmd.facet,
             query=cmd.query,
-            limit=int(self.config.get("card_max_items") or 24),
+            limit=int(self.config.get("card_max_items") or 48),
+            page=cmd.page,
         )
         async for r in self._card(event, "list", payload, render.text_list):
             yield r
@@ -312,6 +344,14 @@ class PromiliaWikiPlugin(Star):
         async for r in self._card(event, "detail", payload, render.text_detail):
             yield r
 
+    async def _cmd_market(self, event: AstrMessageEvent, cmd: parser.Cmd):
+        quotes = await self.client.market_quotes()  # type: ignore[union-attr]
+        payload = render.build_market(  # type: ignore[arg-type]
+            quotes, self.index, self.resolver, page=cmd.page
+        )
+        async for r in self._card(event, "market", payload, render.text_market):
+            yield r
+
     async def _cmd_shop(self, event: AstrMessageEvent, cmd: parser.Cmd):
         items = await self.client.shop_items()  # type: ignore[union-attr]
         words = cmd.args or ([cmd.query] if cmd.query else [])
@@ -342,233 +382,95 @@ class PromiliaWikiPlugin(Star):
             yield r
 
     # ------------------------------------------------------------------ 订阅
-    async def _cmd_subscribe(self, event: AstrMessageEvent, cmd: parser.Cmd):
+    async def _cmd_sub_simple(self, event: AstrMessageEvent, action: str, arg: str):
+        """两种订阅：家园商店 / 涨价货物。"""
+        store = self.store
+        if store is None:
+            yield event.plain_result("订阅功能还没准备好，稍后再试。")
+            return
         umo = event.unified_msg_origin
-        label = event.get_group_id() or event.get_sender_id()
-        arg = "".join(cmd.args) if cmd.args else ""
+        key = norm_key(arg)
 
-        if not arg:
+        if action == "list":
+            yield event.plain_result(_sub_text(store.list_of(umo)))
+            return
+
+        if action == "cancel":
+            if not key or key in ("全部", "all", "所有"):
+                store.remove_all(umo)
+                yield event.plain_result("已取消全部订阅。")
+            elif "家园" in key or "商店" in key or "限购" in key:
+                yield event.plain_result(
+                    "已取消「家园商店」订阅。"
+                    if store.disable(umo, "shop")
+                    else "你本来就没订阅家园商店。"
+                )
+            elif "涨价" in key or "行情" in key or "货物" in key or "收购" in key:
+                yield event.plain_result(
+                    "已取消「涨价货物」订阅。"
+                    if store.disable(umo, "market")
+                    else "你本来就没订阅涨价货物。"
+                )
+            else:
+                yield event.plain_result(
+                    "要取消哪个？发送「ap取消订阅 家园商店」或「ap取消订阅 涨价货物」。"
+                )
+            return
+
+        # 订阅
+        if "家园" in key or "商店" in key or "限购" in key:
+            ok = store.enable(umo, "shop", event.unified_msg_origin)
             yield event.plain_result(
-                "订阅商店刷新或商品涨价：\n"
-                "· ap订阅 每日 / 每周 / 每月 —— 对应周期的限购刷新提醒\n"
-                "· ap订阅 金麦种子 —— 这件商品的价格变动提醒\n"
-                "· ap订阅列表 —— 查看已订阅\n"
-                "· ap取消订阅 <每日|每周|每月|商品名|全部>"
+                "已订阅「家园商店」：每日 04:00 刷新后推送每日/每周/每月限购摘要。"
+                if ok
+                else "你已经在订阅家园商店了。"
+            )
+            return
+        if "涨价" in key or "行情" in key or "货物" in key or "收购" in key:
+            ok = store.enable(umo, "market", event.unified_msg_origin)
+            note = ""
+            try:
+                txt = await self.client.market_today_text()  # type: ignore[union-attr]
+                if not txt:
+                    note = "\n（当前站点行情还未同步，有数据后我会推送。）"
+            except Exception:
+                pass
+            yield event.plain_result(
+                (
+                    "已订阅「涨价货物」：收购行情变化时推送。"
+                    if ok
+                    else "你已经在订阅涨价货物了。"
+                )
+                + note
             )
             return
 
-        # 周期
-        cycle_hit = None
-        for key, names in (
-            ("daily", ("每日", "每天", "日")),
-            ("weekly", ("每周", "周", "周一")),
-            ("monthly", ("每月", "月")),
-        ):
-            if norm_key(arg) in [norm_key(x) for x in names]:
-                cycle_hit = key
-                break
-        if cycle_hit:
-            added = self.store.add_shop(umo, cycle_hit, str(label))  # type: ignore[union-attr]
-            name = CYCLES[cycle_hit][0]
-            yield event.plain_result(
-                f"已订阅「{name}限购刷新」提醒。"
-                if added
-                else f"你已经订阅过「{name}」了。"
-            )
-            return
-
-        # 商品价格
-        items = await self.client.shop_items()  # type: ignore[union-attr]
-        k = norm_key(arg)
-        matched = [i for i in items if k and k in norm_key(i.get("title", ""))]
-        if not matched:
-            yield event.plain_result(
-                f"没找到商品「{arg}」。\n试试「ap商店 {arg}」先确认名字。"
-            )
-            return
-        if len(matched) > 1:
-            lines = [f"「{arg}」匹配到 {len(matched)} 件商品，请用更完整的名字："]
-            for i in matched[:8]:
-                lines.append(f"· {i['title']}（{i['shop']}）")
-            yield event.plain_result("\n".join(lines))
-            return
-
-        item = matched[0]
-        state = self.store.add_price(  # type: ignore[union-attr]
-            umo, item["id"], int(item.get("price") or 0), str(label)
+        yield event.plain_result(
+            "订阅分两种：\n"
+            "· ap订阅家园商店 —— 每日 04:00 限购刷新摘要\n"
+            "· ap订阅涨价货物 —— 收购行情变化提醒\n"
+            "查看：ap订阅列表　取消：ap取消订阅 全部"
         )
-        if state == "exists":
-            yield event.plain_result(f"已经在盯「{item['title']}」的价格了。")
-        else:
-            yield event.plain_result(
-                f"已订阅「{item['title']}」价格提醒，当前 {item.get('price', 0)} {item.get('pay') or '硬币'}。\n"
-                f"价格变化时我会推送。取消：ap取消订阅 {item['title']}"
-            )
 
     async def _cmd_sublist(self, event: AstrMessageEvent, cmd: parser.Cmd):
-        umo = event.unified_msg_origin
-        d = self.store.list_of(umo)  # type: ignore[union-attr]
-        lines = ["【我的订阅】"]
-        if d.get("shops"):
-            lines.append(
-                "· 刷新提醒："
-                + "、".join(CYCLES[c][0] for c in d["shops"] if c in CYCLES)
+        yield event.plain_result(
+            _sub_text(
+                self.store.list_of(event.unified_msg_origin) if self.store else {}
             )
-        if d.get("prices"):
-            items = await self.client.shop_items()  # type: ignore[union-attr]
-            names = {i["id"]: i["title"] for i in items}
-            lines.append(
-                "· 价格提醒：" + "、".join(names.get(k, k) for k in d["prices"])
-            )
-        if len(lines) == 1:
-            lines.append("还没有订阅。发送「ap订阅 每周」或「ap订阅 商品名」。")
-        else:
-            now = now_cst()
-            lines.append(
-                f"\n下次刷新：每日 {fmt_dt(next_daily(4, 0, now))} · 每周一 {fmt_dt(next_weekly(0, 4, 0, now))}"
-            )
-            lines.append(f"每月 {fmt_dt(next_monthly(1, 4, 0, now))}")
-        yield event.plain_result("\n".join(lines))
+        )
 
     async def _cmd_unsub(self, event: AstrMessageEvent, cmd: parser.Cmd):
-        umo = event.unified_msg_origin
-        arg = "".join(cmd.args) if cmd.args else ""
-        if not arg:
-            yield event.plain_result(
-                "用法：ap取消订阅 每周 / ap取消订阅 金麦种子 / ap取消订阅 全部"
-            )
-            return
-        store = self.store  # type: ignore[union-attr]
-        if arg in ("全部", "all", "所有"):
-            ok = store.remove(umo, "all")
-            yield event.plain_result("已取消全部订阅。" if ok else "你还没有任何订阅。")
-            return
-        for key, names in (
-            ("daily", ("每日", "每天")),
-            ("weekly", ("每周", "周一")),
-            ("monthly", ("每月",)),
+        async for r in self._cmd_sub_simple(
+            event, "cancel", " ".join(cmd.args) or cmd.query
         ):
-            if arg in names and key in store.list_of(umo).get("shops", []):
-                store.remove(umo, key)
-                yield event.plain_result(f"已取消「{CYCLES[key][0]}」刷新提醒。")
-                return
-        items = await self.client.shop_items()  # type: ignore[union-attr]
-        k = norm_key(arg)
-        for it in items:
-            if norm_key(it["title"]) == k or it["id"] == arg:
-                if store.remove(umo, it["id"]):
-                    yield event.plain_result(f"已取消「{it['title']}」价格提醒。")
-                else:
-                    yield event.plain_result(f"没有在盯「{it['title']}」。")
-                return
-        yield event.plain_result(f"没找到订阅项「{arg}」。发送「ap订阅列表」查看。")
+            yield r
 
-    # ------------------------------------------------------------------ 账号数据
-    async def _cmd_import(self, event: AstrMessageEvent, cmd: parser.Cmd):
-        if not self.config.get("enable_user_data", False):
-            yield event.plain_result(
-                "账号数据导入默认关闭。\n"
-                "原因：蓝色星原没有官方公开的战绩接口，data.json 只能由用户自己导出。\n"
-                "如需开启，请管理员在插件配置里打开「启用账号数据（data.json）导入」。"
-            )
-            return
+    async def _cmd_subscribe(self, event: AstrMessageEvent, cmd: parser.Cmd):
+        async for r in self._cmd_sub_simple(
+            event, "add", " ".join(cmd.args) or cmd.query
+        ):
+            yield r
 
-        # 方式二：ap导入 <直链>
-        raw = None
-        arg = (cmd.args[0] if cmd.args else "").strip()
-        if arg.startswith(("http://", "https://")):
-            try:
-                client = await self.client._cli()  # type: ignore[union-attr]
-                r = await client.get(arg)
-                r.raise_for_status()
-                raw = r.content
-            except Exception as e:  # noqa: BLE001
-                yield event.plain_result(f"下载失败：{e}")
-                return
-        elif arg == "本地":
-            inbox = data_dir() / "inbox.json"
-            if inbox.exists():
-                raw = inbox.read_bytes()
-        else:
-            raw = await self._extract_file(event)
-
-        if raw is None:
-            yield event.plain_result(
-                "没收到文件。三种导入方式，任选一种：\n"
-                "1. 私聊机器人，把 data.json 当「文件」发过来（群里可能不支持文件，建议私聊）\n"
-                "2. 把文件传到任意直链/网盘直链，发 `ap导入 <链接>`\n"
-                "3. 管理员把文件放到插件数据目录后发 `ap导入 本地`\n\n"
-                "data.json 怎么来：电脑打开 promilia.wiki → 首页「下载与导入」→ 下载「星图桌面版」，\n"
-                "点「开始同步游戏数据」→ 重新登录游戏 → 导出 data.json。\n"
-                "（yoyo-data 不是软件，就是这份文件的格式名；官方小助手导出的 lsxy-gacha 也能读。）"
-            )
-            return
-
-        max_bytes = int(self.config.get("user_data_max_mb") or 20) * 1024 * 1024
-        if len(raw) > max_bytes:
-            yield event.plain_result(
-                f"文件太大了（{len(raw) // 1024 // 1024}MB），上限 {max_bytes // 1024 // 1024}MB。"
-            )
-            return
-        try:
-            data = json.loads(raw.decode("utf-8"))
-        except Exception as e:  # noqa: BLE001
-            yield event.plain_result(f"不是合法的 JSON：{e}")
-            return
-
-        ok, info = userdata.validate(data)
-        if not ok:
-            yield event.plain_result(f"这份文件用不了：{info}")
-            return
-
-        userdata.save_raw(event.unified_msg_origin, raw)
-        yield event.plain_result(userdata.text_summary(data, self.index))
-
-    async def _extract_file(self, event: AstrMessageEvent) -> bytes | None:
-        """从消息链里找文件并读出来。不同平台字段不一致，尽力而为。"""
-        try:
-            import astrbot.api.message_components as Comp
-        except Exception:
-            return None
-        for comp in getattr(event.message_obj, "message", []) or []:
-            if not isinstance(comp, Comp.File):
-                continue
-            for attr in ("url", "file", "path", "file_"):
-                val = getattr(comp, attr, None)
-                if not val:
-                    continue
-                try:
-                    if str(val).startswith("base64://"):
-                        import base64
-
-                        return base64.b64decode(str(val)[9:])
-                    if str(val).startswith("http"):
-                        client = await self.client._cli()  # type: ignore[union-attr]
-                        r = await client.get(val)
-                        r.raise_for_status()
-                        return r.content
-                    p = Path(str(val))
-                    if p.exists():
-                        return p.read_bytes()
-                except Exception:
-                    continue
-        return None
-
-    async def _cmd_me(self, event: AstrMessageEvent, cmd: parser.Cmd):
-        data = userdata.load(event.unified_msg_origin)
-        if not data:
-            yield event.plain_result("还没有你的账号数据。发送「ap导入」查看怎么导入。")
-            return
-        yield event.plain_result(userdata.text_summary(data, self.index))
-
-    async def _cmd_gacha(self, event: AstrMessageEvent, cmd: parser.Cmd):
-        data = userdata.load(event.unified_msg_origin)
-        if not data:
-            yield event.plain_result("还没有你的账号数据。发送「ap导入」查看怎么导入。")
-            return
-        yield event.plain_result(userdata.text_gacha(data, self.index))
-
-    # ------------------------------------------------------------------ 管理
     async def _cmd_update(self, event: AstrMessageEvent, cmd: parser.Cmd):
         if self.config.get("admin_only_update", True) and not self._is_admin(event):
             yield event.plain_result("只有管理员能刷新数据。")
@@ -585,6 +487,24 @@ class PromiliaWikiPlugin(Star):
         if self.config.get("admin_only_update", True) and not self._is_admin(event):
             yield event.plain_result("只有管理员能安装资源包。")
             return
+        # ap资源包 本地：从数据目录里的 assets-pack.zip 安装（无需外网）
+        arg = (cmd.args[0] if cmd.args else "").strip()
+        if arg == "本地":
+            local_zip = data_dir() / "assets-pack.zip"
+            if not local_zip.exists():
+                yield event.plain_result(
+                    f"没找到 {local_zip}。\n把资源包改名成 assets-pack.zip 放到这个目录再试。"
+                )
+                return
+            try:
+                n = self.resolver.install_pack(local_zip)  # type: ignore[union-attr]
+                yield event.plain_result(
+                    f"资源包安装完成，共 {n} 个文件，之后优先使用本地图片。"
+                )
+            except Exception as e:  # noqa: BLE001
+                yield event.plain_result(f"安装失败：{e}")
+            return
+
         url = (self.config.get("assets_pack_url") or "").strip()
         if not url:
             yield event.plain_result(

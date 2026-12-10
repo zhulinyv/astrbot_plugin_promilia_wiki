@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import gzip
+import json
+import re
 import time
 from typing import Any
 
@@ -225,6 +227,127 @@ class WikiClient:
                 }
             )
         return out
+
+    async def market_quotes(self) -> dict:
+        """收购行情：优先用站点接口 /api/home/v1/market，失败再退回解析 HTML。"""
+        try:
+            raw = await self._get("/api/home/v1/market")
+            data = json.loads(raw.decode("utf-8"))
+            snap = data.get("snapshot") or {}
+            prices = snap.get("prices") or []
+            if prices:
+                return self._group_market(data, snap, prices)
+        except Exception:
+            pass
+        return await self._market_from_html()
+
+    @staticmethod
+    def _group_market(data: dict, snap: dict, prices: list) -> dict:
+        qual = ("普通", "优质", "卓越", "完美", "臻品")
+        groups: dict[str, dict] = {}
+        for p in prices:
+            name = str(p.get("name") or "")
+            q, base = "", name
+            for qq in qual:
+                if name.startswith(qq):
+                    q, base = qq, name[len(qq) :]
+                    break
+            g = groups.setdefault(
+                base, {"name": base, "grades": 0, "tiers": [], "ids": []}
+            )
+            pct = p.get("marketPercent")
+            pct_s = (
+                f"+{pct}%"
+                if isinstance(pct, (int, float)) and pct > 0
+                else (f"{pct}%" if pct is not None else "")
+            )
+            g["tiers"].append(
+                {
+                    "q": q or "—",
+                    "pct": pct_s,
+                    "base": str(p.get("basePrice", "")),
+                    "after": str(p.get("calculatedPrice", "")),
+                }
+            )
+            g["grades"] = len(g["tiers"])
+            if p.get("itemId"):
+                g["ids"].append(str(p["itemId"]))
+
+        status = str(data.get("status") or "")
+        source = str(snap.get("source") or "")
+        pct0 = next(
+            (t["pct"] for g in groups.values() for t in g["tiers"] if t["pct"]), ""
+        )
+        event = snap.get("todayEvent") or ""
+        if source == "previous_day_forecast" or status == "estimated":
+            headline = (
+                f"{event} · 按昨日预告估算 {pct0}"
+                if event
+                else f"按昨日预告估算 {pct0}"
+            )
+        elif status == "fallback":
+            headline = f"{event} · 降级快照" if event else "降级快照"
+        else:
+            headline = f"{event} · 今日收购行情" if event else "今日收购行情"
+        return {
+            "empty": not groups,
+            "items": list(groups.values()),
+            "headline": headline,
+            "percent": pct0,
+            "date": snap.get("date") or "",
+            "status": status,
+        }
+
+    async def _market_from_html(self) -> dict:
+        html = (await self._get("/market/quotes")).decode("utf-8", "ignore")
+        if "个品质" not in html:
+            return {"empty": True, "items": [], "headline": "", "percent": ""}
+        body = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", html, flags=re.S)
+        text = re.sub(r"<[^>]+>", "\n", body)
+        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+        qual = ("普通", "优质", "卓越", "完美", "臻品")
+        items: list[dict] = []
+        headline = ""
+        for i, ln in enumerate(lines):
+            if ("按昨日预告估算" in ln or "预估" in ln) and not headline:
+                headline = ln
+            m = re.fullmatch(r"(\d+)\s*个品质", ln)
+            if m:
+                name = lines[i - 1] if i else ""
+                items.append(
+                    {"name": name, "grades": int(m.group(1)), "tiers": [], "ids": []}
+                )
+                continue
+            if ln in qual and items:
+                pct, prices = "", ""
+                for j in range(i + 1, min(i + 4, len(lines))):
+                    if re.fullmatch(r"[+\-]\d+%", lines[j]):
+                        pct = lines[j]
+                    if "→" in lines[j]:
+                        prices = lines[j]
+                if prices:
+                    a, b = [x.strip() for x in prices.split("→", 1)]
+                    items[-1]["tiers"].append(
+                        {"q": ln, "pct": pct, "base": a, "after": b}
+                    )
+        pct0 = items[0]["tiers"][0]["pct"] if items and items[0]["tiers"] else ""
+        return {
+            "empty": not items,
+            "items": items,
+            "headline": headline,
+            "percent": pct0,
+        }
+
+    async def market_today_text(self) -> str:
+        q = await self.market_quotes()
+        if q.get("empty"):
+            return ""
+        lines = [q.get("headline", "")]
+        for it in q["items"]:
+            lines.append(it["name"])
+            for t in it["tiers"]:
+                lines.append(f"{t['q']} {t['pct']} {t['base']}→{t['after']}")
+        return "\n".join(x for x in lines if x)
 
     async def ping(self) -> tuple[bool, str]:
         try:

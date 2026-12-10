@@ -43,6 +43,10 @@ class AssetResolver:
             p = self._pack / rel
             if p.exists():
                 return p
+            # 资源包统一下载为 512px webp，后缀会变
+            wp = p.with_suffix(".webp")
+            if wp.exists():
+                return wp
         # 内置：角色头像 / 模块入口图标
         m = re.match(r"media/hero-avatars-fixed/hero-(\d+)\.webp$", rel)
         if m:

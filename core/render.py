@@ -31,7 +31,15 @@ def icon_url(resolver: AssetResolver, module: str) -> str:
     return resolver.resolve(f"/media/entry-icons/{ICON_ALIAS.get(module, module)}.webp")
 
 
-NOISE_LABELS = {"类型id", "大类id", "小类id", "标签", "配置数量上限"}
+NOISE_LABELS = {
+    "类型id",
+    "大类id",
+    "小类id",
+    "标签",
+    "配置数量上限",
+    "特殊描述",
+    "描述",
+}
 
 
 def tpl(name: str) -> str:
@@ -47,76 +55,113 @@ def tpl(name: str) -> str:
 def build_help(
     index: WikiIndex, resolver: AssetResolver, version: str, prefix: str = "ap"
 ) -> dict:
-    def mod_group(
-        title: str, desc: str, mods: list[str], extra: list[dict] | None = None
-    ) -> dict:
-        cmds = list(extra or [])
-        for m in mods:
+    def mods(names: list[str]) -> list[dict]:
+        out = []
+        for m in names:
             meta = index.module_meta(m)
-            cmds.append(
+            out.append(
                 {
                     "cmd": f"{prefix}{meta.get('name', m)}",
                     "desc": f"{meta.get('count', 0)} 条",
                 }
             )
-        return {
-            "name": title,
-            "desc": desc,
-            "icon": icon_url(resolver, mods[0]),
-            "commands": cmds,
-        }
+        return out
 
     groups = [
-        mod_group(
-            "图鉴查询",
-            "角色 · 奇波 · 装备 · 灵子",
-            ["hero", "pet", "equipment", "soulessence"],
-            extra=[{"cmd": f"{prefix}图鉴", "desc": "16 个分类总览"}],
-        ),
-        mod_group(
-            "物品与生活",
-            "物品 · 料理 · 家园 · 载具 · 读物",
-            ["items", "food", "home", "vehicle", "reading"],
-        ),
-        mod_group(
-            "战斗与挑战",
-            "敌人 · 副本 · 日渡尘影 · 对决",
-            ["enemy", "dungeon", "abyss", "kiboduel"],
-        ),
-        mod_group("攻略与剧情", "教程 · 剧情 · 成就", ["guide", "task", "achievement"]),
         {
-            "name": "商店与订阅",
-            "desc": "限购刷新 · 涨价提醒",
+            "name": "角色与养成",
+            "desc": "图鉴主体，养成数据都在这里",
+            "icon": icon_url(resolver, "hero"),
+            "commands": mods(
+                [
+                    "hero",
+                    "pet",
+                    "equipment",
+                    "soulessence",
+                    "food",
+                    "items",
+                    "vehicle",
+                    "achievement",
+                ]
+            ),
+        },
+        {
+            "name": "世界与剧情",
+            "desc": "家园、副本、敌人与读物",
             "icon": icon_url(resolver, "home"),
+            "commands": mods(
+                [
+                    "home",
+                    "dungeon",
+                    "abyss",
+                    "kiboduel",
+                    "enemy",
+                    "reading",
+                    "guide",
+                    "task",
+                ]
+            ),
+        },
+        {
+            "name": "查询与筛选",
+            "desc": "详情 / 条件筛选 / 翻页",
+            "icon": icon_url(resolver, "pet"),
             "commands": [
-                {"cmd": f"{prefix}商店 种子", "desc": "按关键词查商品"},
-                {"cmd": f"{prefix}订阅 每周", "desc": "订阅刷新提醒"},
-                {"cmd": f"{prefix}订阅 金麦种子", "desc": "订阅涨价提醒"},
+                {"cmd": f"{prefix}图鉴", "desc": "16 个分类总览"},
+                {"cmd": f"{prefix}阿比", "desc": "按名字查详情（别名也行）"},
+                {"cmd": f"{prefix}阿比技能", "desc": "只看技能段落"},
+                {"cmd": f"{prefix}奇波 火", "desc": "按元素 / 稀有度 / 职业筛选"},
+                {"cmd": f"{prefix}装备 套装=行旅磨锋", "desc": "维度=值 精确筛选"},
+                {"cmd": f"{prefix}奇波 2", "desc": "列表翻页（每页 48 条）"},
             ],
         },
         {
-            "name": "进阶用法",
-            "desc": "筛选 · 别名 · 账号数据",
-            "icon": icon_url(resolver, "hero"),
+            "name": "商店与行情",
+            "desc": "家园限购 + 收购行情",
+            "icon": icon_url(resolver, "items"),
             "commands": [
-                {"cmd": f"{prefix}奇波 火", "desc": "按元素筛选"},
-                {"cmd": f"{prefix}阿比攻略", "desc": "= 阿比图鉴"},
-                {"cmd": f"{prefix}我的抽卡", "desc": "需导入 data.json"},
+                {"cmd": f"{prefix}商店", "desc": "全部限购商品"},
+                {"cmd": f"{prefix}商店 种子", "desc": "按关键词找商品"},
+                {"cmd": f"{prefix}商店 每周", "desc": "每日 / 每周 / 每月 周期"},
+                {"cmd": f"{prefix}涨价货物", "desc": "今日收购行情（图标+涨幅+价格）"},
+                {"cmd": f"{prefix}涨价货物 2", "desc": "行情翻页"},
+            ],
+        },
+        {
+            "name": "订阅提醒",
+            "desc": "只推你关心的两类",
+            "icon": icon_url(resolver, "enemy"),
+            "commands": [
+                {"cmd": f"{prefix}订阅家园商店", "desc": "每日 04:00 限购刷新摘要"},
+                {"cmd": f"{prefix}订阅涨价货物", "desc": "收购行情变化提醒"},
+                {"cmd": f"{prefix}订阅列表", "desc": "查看当前订阅"},
+                {"cmd": f"{prefix}取消订阅 全部", "desc": "取消某一项或全部"},
+            ],
+        },
+        {
+            "name": "账号与工具",
+            "desc": "数据导入与运行状态",
+            "icon": icon_url(resolver, "guide"),
+            "commands": [
+                {"cmd": f"{prefix}关于", "desc": "版本、连通性、离线包状态"},
+                {"cmd": f"{prefix}更新数据", "desc": "刷新站点缓存（管理员）"},
+                {"cmd": f"{prefix}资源包", "desc": "安装离线图片包（管理员）"},
             ],
         },
     ]
     return {
         "title": "蓝色星原 Wiki",
-        "subtitle": f"星原档案室 · 数据 {index.wiki_version or version}",
-        "version": f"v1.0.0 · {len(index.entries)} 条",
+        "subtitle": f"星原档案室 · 数据 {index.wiki_version or version} · 共 {len(index.entries)} 条",
+        "version": "v1.0.0",
         "prefix": prefix,
         "groups": groups,
         "examples": [
             f"{prefix}阿比",
             f"{prefix}奇波 火",
             f"{prefix}装备 5星",
-            f"{prefix}商店 种子",
-            f"{prefix}订阅 每周",
+            f"{prefix}商店 每周",
+            f"{prefix}涨价货物",
+            f"{prefix}订阅家园商店",
         ],
         "footer": "数据来源 promilia.wiki · 非官方工具",
     }
@@ -178,21 +223,40 @@ def build_list(
     entries: list[Entry],
     facet: tuple[str, str] | None = None,
     query: str = "",
-    limit: int = 24,
+    limit: int = 48,
+    page: int = 1,
 ) -> dict:
     meta = index.module_meta(module)
-    shown = _balanced(entries, limit)
-    groups = index.groups_by_category(module, shown)
-    for g in groups:
-        for it in g["items"]:
-            it["img"] = resolver.resolve(it["img"])
+    ordered = _balanced(entries, len(entries))
+    total = len(entries)
+    pages = max(1, (total + limit - 1) // limit)
+    page = min(max(1, page), pages)
+    shown = ordered[(page - 1) * limit : page * limit]
+    # 不按分类分组：分类信息并进副标题，避免每组最后一行留白
+    items = []
+    for e in shown:
+        sub = e.subtitle or ""
+        if e.category and e.category not in sub:
+            sub = f"{e.category} · {sub}" if sub else e.category
+        items.append(
+            {
+                "name": e.title,
+                "sub": sub,
+                "img": resolver.resolve(e.image or ""),
+                "id": e.id,
+            }
+        )
+    groups = [{"name": "", "items": items}]
     bits = [meta.get("name", module)]
     if facet:
         bits.append(f"{facet[0]}={facet[1]}")
     if query:
         bits.append(query)
-    total = len(entries)
-    subtitle = f"共 {total} 条" + (f" · 仅显示前 {limit} 条" if total > limit else "")
+    subtitle = f"共 {total} 条"
+    if pages > 1:
+        subtitle += f" · 第 {page}/{pages} 页"
+        if page < pages:
+            subtitle += f" · ap{meta.get('name', module)} {page + 1} 看下一页"
     return {
         "title": " · ".join(bits),
         "subtitle": subtitle,
@@ -250,74 +314,121 @@ def _rec_img(item: dict, resolver: AssetResolver, index) -> str:
 def _recommend_sections(
     detail: dict, resolver: AssetResolver, index=None
 ) -> list[dict]:
-    """角色/奇波的推荐配队、灵子、装备——攻略核心内容。"""
+    """推荐奇波、灵子、装备——攻略核心，用网格排布避免右侧留白。"""
     rec = detail.get("recommendations")
     if not isinstance(rec, dict):
         return []
     out: list[dict] = []
 
     formation = rec.get("formation") or []
-    rows = [
-        _row(
-            p.get("name", ""),
-            p.get("label", ""),
-            f"{p.get('slot')} 号位" if p.get("slot") else "",
-            _rec_img(p, resolver, index),
+    cells = []
+    for p in formation:
+        if not isinstance(p, dict):
+            continue
+        cells.append(
+            {
+                "img": _rec_img(p, resolver, index),
+                "name": p.get("name", ""),
+                "sub": p.get("label", "") or "推荐奇波",
+            }
         )
-        for p in formation[:4]
-        if isinstance(p, dict)
-    ]
-    if rows:
-        out.append({"title": "推荐配队", "rows": rows})
+    if cells:
+        out.append({"title": "推荐奇波", "grid": cells})
 
     souls = rec.get("souls") or {}
     if isinstance(souls, dict):
-        rows = []
-        for s in (souls.get("core") or [])[:3]:
-            if isinstance(s, dict):
-                rows.append(
-                    _row(
-                        s.get("name", ""),
-                        s.get("subtitle", ""),
-                        "核心",
-                        _rec_img(s, resolver, index),
-                    )
+        cells = []
+        for tag, arr in (
+            ("核心", souls.get("core") or []),
+            ("备选", souls.get("alternatives") or []),
+        ):
+            for s in arr[:4]:
+                if not isinstance(s, dict):
+                    continue
+                sub = s.get("subtitle", "")
+                cells.append(
+                    {
+                        "img": _rec_img(s, resolver, index),
+                        "name": s.get("name", ""),
+                        "sub": f"{tag} · {sub}" if sub else tag,
+                    }
                 )
-        for s in (souls.get("alternatives") or [])[:3]:
-            if isinstance(s, dict):
-                rows.append(
-                    _row(
-                        s.get("name", ""),
-                        s.get("subtitle", ""),
-                        "备选",
-                        _rec_img(s, resolver, index),
-                    )
-                )
-        if rows:
-            out.append({"title": "推荐灵子", "rows": rows})
+        if cells:
+            out.append({"title": "推荐灵子", "grid": cells})
 
-    gear = rec.get("gear") or []
-    rows = []
-    for g in gear[:2]:
+    for g in rec.get("gear") or []:
         if not isinstance(g, dict):
             continue
-        names = [
-            i.get("name", "") for i in (g.get("items") or []) if isinstance(i, dict)
-        ][:6]
+        items = [i for i in (g.get("items") or []) if isinstance(i, dict)]
+        if not items:
+            continue
         lv = g.get("recommendedLevel")
-        first = next((i for i in (g.get("items") or []) if isinstance(i, dict)), {})
-        rows.append(
-            _row(
-                g.get("name", ""),
-                "、".join(names),
-                f"Lv.{lv}" if lv else "",
-                _rec_img(first, resolver, index),
-            )
+        title = f"推荐装备 · {g.get('name', '方案')}" + (f" Lv.{lv}" if lv else "")
+        out.append(
+            {
+                "title": title,
+                "grid": [
+                    {
+                        "img": _rec_img(i, resolver, index),
+                        "name": i.get("name", ""),
+                        "sub": i.get("slot", ""),
+                    }
+                    for i in items
+                ],
+            }
         )
-    if rows:
-        out.append({"title": "推荐装备", "rows": rows})
-
     return out
+
+
+def _growth_rows(gs) -> list[dict]:
+    """growthSources 有时是数组，有时是 {item:{acquisition:[...]}}。"""
+    rows: list[dict] = []
+    acq = []
+    if isinstance(gs, list):
+        acq = gs
+    elif isinstance(gs, dict):
+        item = gs.get("item") if isinstance(gs.get("item"), dict) else {}
+        acq = item.get("acquisition") or gs.get("acquisition") or []
+    for a in acq[:8]:
+        if isinstance(a, dict):
+            rows.append(_row(a.get("relation") or "获取", a.get("target") or ""))
+        elif isinstance(a, str):
+            rows.append(_row(a))
+    return rows
+
+
+def _relation_rows(rel) -> list[dict]:
+    rows: list[dict] = []
+    if isinstance(rel, list):
+        for r in rel[:6]:
+            if isinstance(r, dict):
+                rows.append(_row(r.get("relation") or "关联", r.get("target") or ""))
+    return rows
+
+
+def _item_prop_rows(detail: dict) -> list[dict]:
+    """采集工具的伤害/耐久等数值。"""
+    props = detail.get("itemProperties")
+    if not isinstance(props, dict):
+        return []
+    tool = props.get("tool")
+    if not isinstance(tool, dict):
+        return []
+    label = {
+        "damage": "伤害",
+        "endurance": "耐久",
+        "enduranceCost": "耐久消耗",
+        "dropRate": "采集加成",
+        "technologyExp": "科技经验",
+    }
+    rows = []
+    for k, name in label.items():
+        v = tool.get(k)
+        if v in (None, "", 0, "0"):
+            continue
+        text = str(v).split("#")[0] if k == "technologyExp" else str(v)
+        rows.append({"label": name, "value": text})
+    return rows
 
 
 def build_detail(
@@ -340,7 +451,11 @@ def build_detail(
         image = ""
     if not image and entry:
         image = entry.image
-    tags = [str(t) for t in (detail.get("tags") or [])][:6]
+    tags = [
+        str(t)
+        for t in (detail.get("tags") or [])
+        if not str(t).replace("_", "").isalnum() or str(t).isupper()
+    ][:6]
 
     sections: list[dict] = []
 
@@ -378,12 +493,8 @@ def build_detail(
     # 推荐配队 / 灵子 / 装备（攻略核心）
     sections.extend(_recommend_sections(detail, resolver, index))
 
-    # 材料 / 产出
-    for key, name in (
-        ("materials", "材料"),
-        ("rewards", "产出"),
-        ("growthSources", "获取"),
-    ):
+    # 材料 / 产出 / 获取 / 关联
+    for key, name in (("materials", "材料"), ("rewards", "产出")):
         items = detail.get(key) or []
         rows = []
         for it in items[:6]:
@@ -400,6 +511,20 @@ def build_detail(
             )
         if rows:
             sections.append({"title": name, "rows": rows})
+
+    rows = _growth_rows(detail.get("growthSources")) + _relation_rows(
+        detail.get("relations")
+    )
+    uniq: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    for r in rows:
+        key = (r.get("name", ""), r.get("desc", ""))
+        if key in seen:
+            continue
+        seen.add(key)
+        uniq.append(r)
+    if uniq:
+        sections.append({"title": "获取", "rows": uniq[:8]})
 
     if not sections:
         sections.append(
@@ -419,8 +544,8 @@ def build_detail(
         "module_name": aliasbook.module_name(module),
         "image": resolver.resolve(image) if image else "",
         "tags": tags,
-        "attrs": _attr_rows(detail.get("attributes") or []),
-        "sections": sections[:5],
+        "attrs": _attr_rows(detail.get("attributes") or []) + _item_prop_rows(detail),
+        "sections": sections[:8],
         "footer": f"promilia.wiki{href}",
     }
 
@@ -498,6 +623,72 @@ def build_shop(
 
 
 # ---------------------------------------------------------------------- 文本兜底
+
+
+def build_market(
+    quotes: dict, index, resolver: AssetResolver, page: int = 1, per_page: int = 24
+) -> dict:
+    """今日涨价货物卡片（分页，默认 6 个货物/页）。"""
+    all_items = quotes.get("items", [])
+    total = len(all_items)
+    pages = max(1, (total + per_page - 1) // per_page)
+    page = min(max(1, page), pages)
+    page_items = all_items[(page - 1) * per_page : page * per_page]
+
+    items = []
+    for it in page_items:
+        e = None
+        if index is not None:
+            for iid in it.get("ids") or []:
+                e = index.find_id(iid)
+                if e:
+                    break
+            if e is None:
+                e = index.find_title(it.get("name", ""))
+        if e is None and index is not None:
+            hits = index.search(it.get("name", ""), limit=1)
+            e = hits[0] if hits else None
+        img = resolver.resolve(e.image) if e and e.image else ""
+        items.append(
+            {
+                "name": it.get("name", ""),
+                "grades": it.get("grades") or len(it.get("tiers") or []),
+                "img": img,
+                "tiers": it.get("tiers") or [],
+            }
+        )
+    pct = quotes.get("percent") or ""
+    subtitle = quotes.get("headline") or ""
+    if pages > 1:
+        subtitle += (
+            f"（{page}/{pages} 页，ap涨价货物 {page + 1 if page < pages else 1} 翻页）"
+        )
+    return {
+        "title": "今日涨价货物",
+        "subtitle": subtitle,
+        "tag": f"涨幅 {pct}" if pct else "收购行情",
+        "items": items,
+        "empty": bool(quotes.get("empty")) or not items,
+        "page": page,
+        "pages": pages,
+        "footer": "数据来源 promilia.wiki · 每日 04:00 同步",
+    }
+
+
+def text_market(payload: dict) -> str:
+    if payload.get("empty"):
+        return (
+            "【今日涨价货物】\n站点行情还未同步（每日 04:00 更新）。\n"
+            "可以先 ap订阅涨价货物，有数据后我推给你。"
+        )
+    lines = [f"【{payload['title']}】{payload.get('subtitle', '')}"]
+    for it in payload.get("items", []):
+        lines.append(f"\n▍{it['name']}（{it['grades']} 个品质）")
+        for t in it.get("tiers", []):
+            lines.append(f"· {t['q']} {t['pct']}　{t['base']} → {t['after']}")
+    return "\n".join(lines)
+
+
 def text_detail(payload: dict) -> str:
     lines = [f"【{payload['title']}】{payload.get('subtitle', '')}"]
     if payload.get("tags"):
@@ -508,6 +699,8 @@ def text_detail(payload: dict) -> str:
         lines.append(f"\n▍{sec['title']}")
         if sec.get("text"):
             lines.append(sec["text"])
+        for c in sec.get("grid", [])[:12]:
+            lines.append(f"· {c['name']}（{c.get('sub', '')}）")
         for r in sec.get("rows", [])[:8]:
             extra = f"（{r['extra']}）" if r.get("extra") else ""
             lines.append(
@@ -519,11 +712,12 @@ def text_detail(payload: dict) -> str:
     return "\n".join(lines)
 
 
-def text_list(payload: dict, max_items: int = 30) -> str:
+def text_list(payload: dict, max_items: int = 48) -> str:
     lines = [f"【{payload['title']}】{payload.get('subtitle', '')}"]
     n = 0
     for g in payload.get("groups", []):
-        lines.append(f"\n▍{g['name']}")
+        if g.get("name"):
+            lines.append(f"\n▍{g['name']}")
         for it in g.get("items", []):
             if n >= max_items:
                 lines.append("…（更多请加筛选条件）")

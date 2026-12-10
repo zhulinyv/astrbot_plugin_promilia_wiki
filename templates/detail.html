@@ -38,8 +38,17 @@
 .wk .text{font-size:12.5px;line-height:1.75;color:#b9cade;white-space:pre-wrap;word-break:break-word;
   padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05);}
 .wk .rows{}
-.wk .ri{flex:none;width:22px;height:22px;border-radius:5px;object-fit:contain;
-  background:rgba(255,255,255,.05);align-self:center;}
+.wk .ri{flex:none;width:28px;height:28px;border-radius:7px;object-fit:contain;
+  background:rgba(255,255,255,.06);align-self:center;padding:2px;}
+.wk .grid2{display:flex;flex-wrap:wrap;gap:8px;}
+.wk .gc{box-sizing:border-box;display:flex;align-items:center;gap:9px;width:calc(50% - 4px);
+  padding:7px 9px;border-radius:10px;background:rgba(255,255,255,.032);
+  border:1px solid rgba(111,211,255,.10);}
+.wk .gci{flex:none;width:38px;height:38px;border-radius:9px;object-fit:contain;
+  background:rgba(255,255,255,.06);padding:2px;}
+.wk .gct{min-width:0;}
+.wk .gcn{font-size:12.5px;font-weight:600;color:#e6f2ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.wk .gcs{font-size:10.5px;color:#8ea4bd;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .wk .row{display:flex;align-items:center;gap:8px;padding:5px 2px;
   border-bottom:1px dashed rgba(111,211,255,.11);}
 .wk .row:last-child{border-bottom:none;}
@@ -80,6 +89,13 @@
     <div class="sec">
       <div class="sh"><span class="sb"></span><span class="sname">{{ s.title }}</span><span class="sline"></span></div>
       {% if s.text is defined and s.text %}<div class="text">{{ s.text }}</div>{% endif %}
+      {% if s.grid is defined and s.grid %}
+      <div class="grid2">
+        {% for c in s.grid %}
+        <div class="gc"><img class="gci" src="{{ c.img }}" alt=""><div class="gct"><div class="gcn">{{ c.name }}</div><div class="gcs">{{ c.sub }}</div></div></div>
+        {% endfor %}
+      </div>
+      {% endif %}
       {% if s.rows is defined and s.rows %}
       <div class="rows">
         {% for r in s.rows %}

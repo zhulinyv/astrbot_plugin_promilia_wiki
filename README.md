@@ -19,7 +19,6 @@
 - **图片卡片**：帮助面板、详情卡、列表卡、商店卡。优先走 AstrBot 官方文转图；连不上时自动用本机 Chrome/Edge 无头渲染兜底，无需 playwright。
 - **定时订阅**：每日 04:00 / 每周一 04:00 / 每月 1 日 04:00 的限购刷新提醒；指定商品的价格变动提醒。
 - **断网可用**：随包缓存了 16 个模块的目录数据，站点不通时列表仍能查。
-- **可选账号数据**：导入星图导出的 `data.json`，查看抽卡统计（默认关闭，原因见 [docs/account-data-feasibility.md](docs/account-data-feasibility.md)）。
 
 ## 安装
 
@@ -52,8 +51,6 @@ git clone https://github.com/zhulinyv/astrbot_plugin_promilia_wiki
 | `ap订阅 金麦种子` | `ap关注 金麦种子` | 订阅该商品价格变动 |
 | `ap订阅列表` | `ap我的订阅` | 查看订阅 |
 | `ap取消订阅 每周` / `ap取消订阅 全部` | `ap退订 …` | 取消订阅 |
-| `ap导入` | — | 导入 data.json（需开启配置） |
-| `ap我的` / `ap抽卡` | — | 账号数据摘要 / 抽卡统计 |
 | `ap更新数据` | `ap同步` | 刷新站点缓存（管理员） |
 | `ap资源包` | `ap图片包` | 下载离线图片包（管理员） |
 | `ap关于` | `ap状态` | 版本与连通性 |
@@ -80,7 +77,8 @@ https://promilia.wiki/media/...                                 # 图片
 完整图片包是独立产物：
 
 ```bash
-python scripts/build_data.py          # 生成 dist/assets-full.zip（约 22MB，1528 张）
+python scripts/build_data.py          # 列表缩略图包 dist/assets-full.zip（约 22MB，1528 张）
+python scripts/build_assets_full.py   # 全离线包 dist/assets-pack.zip（含技能/推荐/立绘，按 512px webp 压缩）
 ```
 
 现成的图片包已发在 [Release v1.0.0](https://github.com/zhulinyv/astrbot_plugin_promilia_wiki/releases/tag/v1.0.0)：
@@ -91,21 +89,6 @@ https://github.com/zhulinyv/astrbot_plugin_promilia_wiki/releases/download/v1.0.
 
 把它填进插件配置 **「离线图片包下载地址」**，管理员发送 `ap资源包` 即可安装到本地（约 1528 张，22.7MB）。
 未安装时自动退回在线图片（`https://promilia.wiki/...`），功能不受影响，只是加载稍慢。
-
-## 账号数据（可选）
-
-**结论：不能像 App 那样直接读取账号，只能导入用户自己导出的 `data.json`。**
-
-`base.apk`（蓝色星原小助手 / 星图）通过本地 VPN 抓取游戏 KCP 流量、做 gate 握手与密钥派生后解密协议帧，才能拿到抽卡记录等数据。这套链路依赖同机运行、系统 VPN 权限和游戏登录态，无法在 AstrBot 插件里复刻，也有违反用户协议的风险。
-
-插件采用的是折中方案：用户自己导出 `data.json`，把文件发给机器人，插件本地解析后提供抽卡统计、库存摘要等查询。默认关闭，需在配置里开启「启用账号数据导入」。
-
-支持两种格式：
-
-- `yoyo-data`（promilia.wiki 导入协议，星图桌面版导出）：角色、物品、抽卡、商店、库存等分区；
-- `lsxy-gacha`（官方小助手 App 导出）：仅抽卡记录，`stars` 缺失时按本地索引反推星级。
-
-详见 [docs/account-data-feasibility.md](docs/account-data-feasibility.md)。
 
 ## 配置
 
@@ -120,7 +103,6 @@ https://github.com/zhulinyv/astrbot_plugin_promilia_wiki/releases/download/v1.0.
 | `price_check_hours` | 6 | 价格巡检间隔 |
 | `assets_mode` | auto | auto / online / local |
 | `assets_pack_url` | 空 | 离线图片包直链 |
-| `enable_user_data` | false | 是否允许导入 data.json |
 
 ## 开发
 
@@ -143,7 +125,6 @@ core/wiki.py            # 站点数据访问 + 缓存
 core/render.py          # 卡片数据 → 模板 / 文本兜底
 core/scheduler.py       # 刷新与价格订阅
 core/assets.py          # 在线/内置/离线包图片解析
-core/userdata.py        # data.json 导入与查询
 templates/*.html        # Jinja2 卡片模板
 data/index.json         # 随包索引
 ```

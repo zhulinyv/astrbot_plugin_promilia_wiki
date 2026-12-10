@@ -1,0 +1,66 @@
+<style>
+.wk{box-sizing:border-box;width:720px;margin:0 auto;padding:16px;border-radius:18px;
+  background:radial-gradient(110% 70% at 100% 0%,rgba(58,160,255,.14) 0%,rgba(58,160,255,0) 55%),
+             linear-gradient(180deg,#161d2b 0%,#0f1420 100%);
+  border:1px solid rgba(111,211,255,.16);
+  box-shadow:0 18px 44px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.05);
+  color:#e8f1fb;font-family:"Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC",sans-serif;
+  font-size:13px;line-height:1.6;}
+.wk .head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;}
+.wk .title{display:flex;align-items:center;gap:9px;font-size:21px;font-weight:700;color:#fff;letter-spacing:.5px;}
+.wk .tb{display:block;width:4px;height:19px;border-radius:2px;background:linear-gradient(180deg,#6fd3ff,#3aa0ff);box-shadow:0 0 10px rgba(111,211,255,.7);}
+.wk .tag{flex:none;padding:2px 9px;border-radius:999px;font-size:11px;color:#ffd479;border:1px solid rgba(255,212,121,.35);background:rgba(255,212,121,.08);}
+.wk .sub{margin-top:4px;font-size:12px;color:#8fa3bb;}
+.wk .rule{height:1px;margin:10px 0 12px;background:linear-gradient(90deg,rgba(111,211,255,.5),rgba(111,211,255,0));}
+.wk .list{display:flex;flex-wrap:wrap;gap:9px;}
+.wk .it{box-sizing:border-box;width:calc(50% - 5px);padding:9px 10px 7px;border-radius:11px;
+  background:rgba(255,255,255,.03);border:1px solid rgba(111,211,255,.10);}
+.wk .ih{display:flex;align-items:center;gap:8px;margin-bottom:5px;}
+.wk .ii{flex:none;width:30px;height:30px;border-radius:8px;object-fit:contain;background:rgba(0,0,0,.25);border:1px solid rgba(111,211,255,.16);}
+.wk .in{font-size:13.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.wk .ig{font-size:10px;color:#7f93aa;margin-left:3px;flex:none;}
+.wk .tr{display:flex;align-items:center;gap:6px;padding:3px 0;border-top:1px dashed rgba(111,211,255,.08);}
+.wk .q{flex:none;width:36px;font-size:11.5px;color:#b9cade;}
+.wk .pct{flex:none;width:46px;font-size:11.5px;font-weight:700;color:#ff6b6b;}
+.wk .pr{margin-left:auto;font-size:11.5px;color:#e8f1fb;font-variant-numeric:tabular-nums;}
+.wk .pr i{font-style:normal;color:#6d8098;padding:0 3px;}
+.wk .empty{padding:26px 0 22px;text-align:center;}
+.wk .et{font-size:16px;font-weight:700;color:#e8f1fb;}
+.wk .ed{margin-top:6px;font-size:12.5px;color:#8fa3bb;line-height:1.9;}
+.wk .foot{margin-top:13px;padding-top:9px;border-top:1px solid rgba(255,255,255,.06);font-size:11px;color:#5f738b;}
+</style>
+<div class="wk">
+  <div class="head">
+    <div>
+      <div class="title"><span class="tb"></span>{{ title }}</div>
+      {% if subtitle %}<div class="sub">{{ subtitle }}</div>{% endif %}
+    </div>
+    <span class="tag">{{ tag }}</span>
+  </div>
+  <div class="rule"></div>
+  {% if empty %}
+  <div class="empty">
+    <div class="et">今日行情待同步</div>
+    <div class="ed">站点每天 04:00 同步收购行情，当前还没有数据。<br>同步后这里会显示 货物图标 · 品质 · 涨幅 · 基础价 → 收购价。</div>
+  </div>
+  {% else %}
+  <div class="list">
+  {% for it in items %}
+  <div class="it">
+    <div class="ih">
+      {% if it.img %}<img class="ii" src="{{ it.img }}" alt="">{% endif %}
+      <div><span class="in">{{ it.name }}</span><span class="ig">{{ it.grades }} 个品质</span></div>
+    </div>
+    {% for t in it.tiers %}
+    <div class="tr">
+      <span class="q">{{ t.q }}</span>
+      <span class="pct">{{ t.pct }}</span>
+      <span class="pr">{{ t.base }}<i>→</i>{{ t.after }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  </div>
+  {% endif %}
+  <div class="foot">{{ footer }}</div>
+</div>

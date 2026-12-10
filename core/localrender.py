@@ -34,7 +34,7 @@ _NIX_CANDIDATES = [
 
 _HTML_WRAP = (
     "<!DOCTYPE html><html><head><meta charset='utf-8'>"
-    "<style>html,body{{margin:0;padding:0;background:transparent;}}</style></head>"
+    "<style>html,body{{margin:0;padding:0;background:#0f1420;}}</style></head>"
     "<body>{}</body></html>"
 )
 
@@ -57,8 +57,8 @@ def find_browser(explicit: str = "") -> str | None:
     return None
 
 
-def _crop_height(png: Path) -> None:
-    """把整页截图裁到内容高度，去掉底部空白。"""
+def _crop(png: Path) -> None:
+    """裁掉四周空白：先按内容包围盒裁，再留一点内边距。"""
     try:
         from PIL import Image
     except Exception:
@@ -67,17 +67,28 @@ def _crop_height(png: Path) -> None:
         im = Image.open(png).convert("RGB")
         w, h = im.size
         bg = im.getpixel((2, 2))
-        last = 0
-        for y in range(h - 1, -1, -1):
-            row = [im.getpixel((x, y)) for x in range(0, w, 23)]
-            if any(
-                abs(c[0] - bg[0]) + abs(c[1] - bg[1]) + abs(c[2] - bg[2]) > 18
-                for c in row
-            ):
-                last = y
-                break
-        if last and last < h - 8:
-            im.crop((0, 0, w, min(h, last + 18))).save(png)
+
+        def diff(p):
+            return abs(p[0] - bg[0]) + abs(p[1] - bg[1]) + abs(p[2] - bg[2])
+
+        left, right, top, bottom = w, -1, h, -1
+        for y in range(0, h, 4):
+            for x in range(0, w, 4):
+                if diff(im.getpixel((x, y))) > 16:
+                    left = min(left, x)
+                    right = max(right, x)
+                    top = min(top, y)
+                    bottom = max(bottom, y)
+        if right < 0:
+            return
+        pad = 10
+        box = (
+            max(0, left - pad),
+            max(0, top - pad),
+            min(w, right + pad),
+            min(h, bottom + pad),
+        )
+        im.crop(box).save(png)
     except Exception:
         pass
 
@@ -104,8 +115,8 @@ def render_html(
         "--no-first-run",
         "--no-default-browser-check",
         "--disable-extensions",
-        "--force-device-scale-factor=1",
-        "--default-background-color=00000000",
+        "--force-device-scale-factor=2",
+        "--default-background-color=0f1420",
         f"--window-size={width},{max_height}",
         f"--screenshot={png_path}",
         html_path.as_uri(),
@@ -119,7 +130,7 @@ def render_html(
 
     if not png_path.exists() or png_path.stat().st_size < 1000:
         return None
-    _crop_height(png_path)
+    _crop(png_path)
     return png_path
 
 

@@ -39,6 +39,7 @@ class Cmd:
     args: list[str] = field(default_factory=list)
     facet: tuple[str, str] | None = None
     section: str | None = None
+    page: int = 1
     raw: str = ""
 
     def __str__(self) -> str:  # 便于调试日志
@@ -55,6 +56,13 @@ def parse(text: str, index: WikiIndex) -> Cmd:
     text = clean_query(text)
     if not text:
         return Cmd("help", raw=raw)
+
+    # 0) 行情（涨价货物）
+    nm = norm_key(text)
+    if nm.startswith(("涨价货物", "今日涨价货物", "收购行情", "行情", "涨价")):
+        tail = re.sub(r"^(今日)?(涨价货物|收购行情|行情|涨价)", "", nm)
+        page = int(tail) if tail.isdigit() and int(tail) > 0 else 1
+        return Cmd("market", page=page, raw=raw)
 
     # 1) 全局精确命中
     hits = aliasbook.lookup_exact(text)
@@ -114,8 +122,13 @@ def _parse_module(module: str, rest: str, raw: str, index: WikiIndex) -> Cmd:
 
     tokens = _split(rest)
     facet = None
+    page = 1
     leftover: list[str] = []
     for tok in tokens:
+        # 纯数字 = 翻页（ap奇波 2）
+        if tok.isdigit() and 1 <= int(tok) <= 99 and not leftover:
+            page = int(tok)
+            continue
         if "=" in tok or ":" in tok:
             parts = re.split(r"[=:]", tok, maxsplit=1)
             if len(parts) == 2 and parts[0].strip() and parts[1].strip():
@@ -130,13 +143,15 @@ def _parse_module(module: str, rest: str, raw: str, index: WikiIndex) -> Cmd:
 
     query = " ".join(leftover).strip()
     if not query:
-        return Cmd("module_list", module=module, facet=facet, raw=raw)
+        return Cmd("module_list", module=module, facet=facet, page=page, raw=raw)
 
     # 模块内优先当实体查；查不到就退化成列表筛选
     found = index.search(query, module=module, limit=5)
     if found and _is_confident(found[0], query):
         return Cmd("detail", module=module, query=query, facet=facet, raw=raw)
-    return Cmd("module_list", module=module, facet=facet, query=query, raw=raw)
+    return Cmd(
+        "module_list", module=module, facet=facet, query=query, page=page, raw=raw
+    )
 
 
 def _parse_module_like(text: str, raw: str, index: WikiIndex) -> Cmd:

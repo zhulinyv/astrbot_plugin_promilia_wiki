@@ -124,6 +124,10 @@ class WikiIndex:
     def get(self, module: str, entity_id: str) -> Entry | None:
         return self.by_id.get(f"{module}:{entity_id}")
 
+    def find_title(self, title: str) -> Entry | None:
+        hits = self.by_title.get(norm_key(title)) or []
+        return hits[0] if hits else None
+
     def find_id(self, entity_id: str) -> Entry | None:
         """按纯 id 找条目（不知道模块时用），主模块优先。"""
         arr = self.by_any_id.get(str(entity_id)) or []
@@ -215,7 +219,7 @@ class WikiIndex:
         *,
         facet: tuple[str, str] | None = None,
         text: str = "",
-        limit: int = 200,
+        limit: int = 5000,
     ) -> list[Entry]:
         out = []
         for e in self.by_module.get(module, []):
